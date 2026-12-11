@@ -1,6 +1,7 @@
 package com.noorwarahma.tv.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
@@ -596,6 +598,7 @@ fun QuranReaderScreen(
             else MushafPaperAppearance.MANUSCRIPT_EMERALD
         )
     }
+    var isFullscreen55 by remember { mutableStateOf(true) }
     var selectAyahMode by remember { mutableStateOf(false) }
     var selectedAyahIndexOnPage by remember { mutableIntStateOf(0) }
     var activeToolsAyah by remember { mutableStateOf<QuranAyahEntity?>(null) }
@@ -603,6 +606,13 @@ fun QuranReaderScreen(
     var followAudioPage by remember { mutableStateOf(true) }
 
     var selectedReciterId by remember(playback.reciterId) { mutableStateOf(playback.reciterId) }
+
+    BackHandler(enabled = activeToolsAyah != null || showJumpDialog) {
+        when {
+            activeToolsAyah != null -> activeToolsAyah = null
+            showJumpDialog -> showJumpDialog = false
+        }
+    }
 
     val pageAyahs by observePageAyahs(currentPage).collectAsState(initial = emptyList())
     val activeSurah = remember(surahs, pageAyahs, initialSurahNumber) {
@@ -655,99 +665,118 @@ fun QuranReaderScreen(
     }
 
     val playFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
+    val nextPageFocus = remember { FocusRequester() }
+    LaunchedEffect(isFullscreen55) {
+        runCatching {
+            if (isFullscreen55) nextPageFocus.requestFocus() else playFocus.requestFocus()
+        }
+    }
+
+    val effectiveFontSize = if (isFullscreen55) fontSizeSp.coerceAtLeast(32f) else fontSizeSp
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = 14.dp),
+                .padding(
+                    horizontal = if (isFullscreen55) 20.dp else TvSpacing.SafeAreaHorizontal,
+                    vertical = if (isFullscreen55) 10.dp else 14.dp
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(if (isFullscreen55) 6.dp else 8.dp)
         ) {
-            // Top Surah Header matching Panel 4 + Compact Utility Triggers
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvFocusableButton(
-                        text = if (isAr) "تحديد آية" else "Select Ayah",
-                        isSelected = selectAyahMode,
-                        compact = true,
-                        onClick = { selectAyahMode = !selectAyahMode }
-                    )
-                    TvFocusableButton(
-                        text = if (isAr) "تلاوات" else "Recitations",
-                        icon = Icons.Default.RecordVoiceOver,
-                        compact = true,
-                        onClick = {
-                            selectAyahMode = true
-                            activeToolsAyah = selectedAyahOnPage ?: pageAyahs.firstOrNull()
-                        }
-                    )
-                    TvFocusableButton(
-                        text = if (isAr) paperAppearance.labelAr else paperAppearance.labelEn,
-                        compact = true,
-                        onClick = {
-                            val entries = MushafPaperAppearance.entries
-                            paperAppearance = entries[(paperAppearance.ordinal + 1) % entries.size]
-                            onToggleNightMode(paperAppearance == MushafPaperAppearance.IVORY_PAPER)
-                        }
-                    )
-                    TvFocusableButton(
-                        text = if (isAr) "انتقال" else "Jump",
-                        compact = true,
-                        onClick = { showJumpDialog = true }
-                    )
-                }
-
-                // Centered Surah Title & Metadata matching Panel 4
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val sTitle = activeSurah?.let { if (isAr) "سورة ${it.nameAr}" else "Surah ${it.nameEn}" } ?: ""
-                    val revLabel = when (activeSurah?.revelationType?.lowercase()) {
-                        "medinan" -> if (isAr) "مدنية" else "Medinan"
-                        else -> if (isAr) "مكية" else "Meccan"
+            // Top Surah Header & Tools (hidden in 55" Fullscreen Reading Mode so zero UI obstructs the Mushaf)
+            if (!isFullscreen55) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TvFocusableButton(
+                            text = if (isAr) "ملء الشاشة 55\"" else "Fullscreen 55\"",
+                            icon = Icons.Default.Fullscreen,
+                            isPrimary = true,
+                            compact = true,
+                            onClick = { isFullscreen55 = true }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "تحديد آية" else "Select Ayah",
+                            isSelected = selectAyahMode,
+                            compact = true,
+                            onClick = { selectAyahMode = !selectAyahMode }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "تلاوات" else "Recitations",
+                            icon = Icons.Default.RecordVoiceOver,
+                            compact = true,
+                            onClick = {
+                                selectAyahMode = true
+                                activeToolsAyah = selectedAyahOnPage ?: pageAyahs.firstOrNull()
+                            }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) paperAppearance.labelAr else paperAppearance.labelEn,
+                            compact = true,
+                            onClick = {
+                                val entries = MushafPaperAppearance.entries
+                                paperAppearance = entries[(paperAppearance.ordinal + 1) % entries.size]
+                                onToggleNightMode(paperAppearance == MushafPaperAppearance.IVORY_PAPER)
+                            }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "انتقال" else "Jump",
+                            compact = true,
+                            onClick = { showJumpDialog = true }
+                        )
                     }
-                    val firstAyah = pageAyahs.firstOrNull()
-                    val hizbNum = ((firstAyah?.hizbQuarter ?: 1) - 1) / 4 + 1
-                    Text(
-                        text = sTitle,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            color = NoorColors.SoftGold,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 1
-                    )
-                    Text(
-                        text = if (isAr) {
-                            "$revLabel · ${activeSurah?.ayahCount ?: 0} آيات · ص $currentPage/٦٠٤ · ج${firstAyah?.juzNumber ?: 1} · ح$hizbNum"
-                        } else {
-                            "$revLabel · ${activeSurah?.ayahCount ?: 0} Ayahs · P.$currentPage/604 · Juz ${firstAyah?.juzNumber ?: 1}"
-                        },
-                        style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText, fontSize = 12.sp)
-                    )
-                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TvFocusableButton(text = "أ-", compact = true, onClick = { onChangeFontSize((fontSizeSp - 2f).coerceAtLeast(20f)) })
-                    TvFocusableButton(text = "أ+", compact = true, onClick = { onChangeFontSize((fontSizeSp + 2f).coerceAtMost(44f)) })
-                    TvFocusableButton(
-                        text = if (isAr) "علامة" else "Mark",
-                        icon = Icons.Default.BookmarkAdd,
-                        compact = true,
-                        onClick = {
-                            val s = activeSurah ?: return@TvFocusableButton
-                            val a = selectedAyahOnPage ?: pageAyahs.firstOrNull()
-                            onAddBookmark(s, a?.ayahNumberInSurah ?: 1, currentPage)
+                    // Centered Surah Title & Metadata matching Panel 4
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val sTitle = activeSurah?.let { if (isAr) "سورة ${it.nameAr}" else "Surah ${it.nameEn}" } ?: ""
+                        val revLabel = when (activeSurah?.revelationType?.lowercase()) {
+                            "medinan" -> if (isAr) "مدنية" else "Medinan"
+                            else -> if (isAr) "مكية" else "Meccan"
                         }
-                    )
+                        val firstAyah = pageAyahs.firstOrNull()
+                        val hizbNum = ((firstAyah?.hizbQuarter ?: 1) - 1) / 4 + 1
+                        Text(
+                            text = sTitle,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                color = NoorColors.SoftGold,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = if (isAr) {
+                                "$revLabel · ${activeSurah?.ayahCount ?: 0} آيات · ص $currentPage/٦٠٤ · ج${firstAyah?.juzNumber ?: 1} · ح$hizbNum"
+                            } else {
+                                "$revLabel · ${activeSurah?.ayahCount ?: 0} Ayahs · P.$currentPage/604 · Juz ${firstAyah?.juzNumber ?: 1}"
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText, fontSize = 12.sp)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TvFocusableButton(text = "أ-", compact = true, onClick = { onChangeFontSize((fontSizeSp - 2f).coerceAtLeast(20f)) })
+                        TvFocusableButton(text = "أ+", compact = true, onClick = { onChangeFontSize((fontSizeSp + 2f).coerceAtMost(48f)) })
+                        TvFocusableButton(
+                            text = if (isAr) "علامة" else "Mark",
+                            icon = Icons.Default.BookmarkAdd,
+                            compact = true,
+                            onClick = {
+                                val s = activeSurah ?: return@TvFocusableButton
+                                val a = selectedAyahOnPage ?: pageAyahs.firstOrNull()
+                                onAddBookmark(s, a?.ayahNumberInSurah ?: 1, currentPage)
+                            }
+                        )
+                    }
                 }
             }
 
-            // Select-Ayah D-Pad Stepping Strip (appears cleanly only when Select Ayah mode is ON)
-            if (selectAyahMode && pageAyahs.isNotEmpty()) {
+            // Select-Ayah D-Pad Stepping Strip (only shown when tools bar & Select Ayah mode are active)
+            if (!isFullscreen55 && selectAyahMode && pageAyahs.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = NoorColors.ActiveOliveFill,
@@ -790,10 +819,11 @@ fun QuranReaderScreen(
             }
 
             // Central Ornate Double-Framed Mushaf Canvas (604 Pages RTL HorizontalPager)
+            // Expands to full width for unobstructed 55" TV viewing when isFullscreen55 is active
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(0.76f)
+                    .fillMaxWidth(if (isFullscreen55) 1f else 0.84f)
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     HorizontalPager(
@@ -823,7 +853,8 @@ fun QuranReaderScreen(
                                     pageNumber = pageNum,
                                     ayahs = ayahsForPage,
                                     surahs = surahs,
-                                    fontSizeSp = fontSizeSp,
+                                    fontSizeSp = effectiveFontSize,
+                                    isFullscreen55 = isFullscreen55,
                                     inkColor = inkColor,
                                     goldColor = softAccent,
                                     selectedAyahGlobal = selectedAyahOnPage?.globalAyahNumber,
@@ -841,10 +872,11 @@ fun QuranReaderScreen(
                 }
             }
 
-            // Exact Bottom Transport Strip Matching Panel 4:
-            // السورة/الصفحة السابقة  |  <<  |  Play/Pause Circle  |  >>  |  السورة/الصفحة التالية
+            // Bottom Navigation Strip:
+            // In 55" Fullscreen mode: ONLY clean page navigation buttons + minimal Surah/Page & Tools toggle (nothing blocks the page).
+            // In Tools mode: includes full Panel 4 audio playback controls.
             Row(
-                modifier = Modifier.fillMaxWidth(0.76f),
+                modifier = Modifier.fillMaxWidth(if (isFullscreen55) 1f else 0.84f),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -859,48 +891,79 @@ fun QuranReaderScreen(
                     }
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TvCircularIconButton(
-                        icon = Icons.Default.FastRewind,
-                        contentDescription = if (isAr) "الآية / السورة السابقة" else "Previous Audio",
-                        size = 40.dp,
-                        onClick = onPrevAudio
-                    )
-                    TvCircularIconButton(
-                        icon = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isAr) "تشغيل / إيقاف" else "Play / Pause",
-                        size = 52.dp,
-                        isHighlighted = true,
-                        focusRequester = playFocus,
-                        onClick = {
-                            if (playback.isPlaying || playback.durationMs > 0L) {
-                                onTogglePlayPause()
-                            } else {
-                                val targetAyah = selectedAyahOnPage ?: pageAyahs.firstOrNull()
-                                val targetSurah = activeSurah ?: surahs.firstOrNull()
-                                val rec = activeReciter
-                                if (targetAyah != null && targetSurah != null && rec != null) {
-                                    onPlayFromAyah(targetAyah, targetSurah, rec)
+                if (isFullscreen55) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = activeSurah?.let {
+                                if (isAr) "سورة ${it.nameAr} · ص $currentPage / ٦٠٤"
+                                else "${it.nameEn} · Page $currentPage / 604"
+                            } ?: "",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = NoorColors.SoftGold,
+                                fontSize = 13.sp
+                            )
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "الأدوات" else "Tools",
+                            icon = Icons.Default.FullscreenExit,
+                            compact = true,
+                            onClick = { isFullscreen55 = false }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "عودة" else "Back",
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            compact = true,
+                            onClick = onBack
+                        )
+                    }
+                } else {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TvCircularIconButton(
+                            icon = Icons.Default.FastRewind,
+                            contentDescription = if (isAr) "الآية / السورة السابقة" else "Previous Audio",
+                            size = 40.dp,
+                            onClick = onPrevAudio
+                        )
+                        TvCircularIconButton(
+                            icon = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = if (isAr) "تشغيل / إيقاف" else "Play / Pause",
+                            size = 52.dp,
+                            isHighlighted = true,
+                            focusRequester = playFocus,
+                            onClick = {
+                                if (playback.isPlaying || playback.durationMs > 0L) {
+                                    onTogglePlayPause()
                                 } else {
-                                    onPlayCurrentSurah(activeSurah?.surahNumber ?: 1)
+                                    val targetAyah = selectedAyahOnPage ?: pageAyahs.firstOrNull()
+                                    val targetSurah = activeSurah ?: surahs.firstOrNull()
+                                    val rec = activeReciter
+                                    if (targetAyah != null && targetSurah != null && rec != null) {
+                                        onPlayFromAyah(targetAyah, targetSurah, rec)
+                                    } else {
+                                        onPlayCurrentSurah(activeSurah?.surahNumber ?: 1)
+                                    }
                                 }
                             }
-                        }
-                    )
-                    TvCircularIconButton(
-                        icon = Icons.Default.FastForward,
-                        contentDescription = if (isAr) "الآية / السورة التالية" else "Next Audio",
-                        size = 40.dp,
-                        onClick = onNextAudio
-                    )
+                        )
+                        TvCircularIconButton(
+                            icon = Icons.Default.FastForward,
+                            contentDescription = if (isAr) "الآية / السورة التالية" else "Next Audio",
+                            size = 40.dp,
+                            onClick = onNextAudio
+                        )
+                    }
                 }
 
                 TvFocusableButton(
                     text = if (isAr) "الصفحة التالية" else "Next Page",
                     compact = true,
+                    focusRequester = if (isFullscreen55) nextPageFocus else null,
                     onClick = {
                         scope.launch {
                             val next = (pagerState.currentPage + 1).coerceAtMost(603)
@@ -1329,6 +1392,7 @@ private fun MushafSinglePageContent(
     ayahs: List<QuranAyahEntity>,
     surahs: List<QuranSurahEntity>,
     fontSizeSp: Float,
+    isFullscreen55: Boolean,
     inkColor: Color,
     goldColor: Color,
     selectedAyahGlobal: Int?,
@@ -1355,7 +1419,10 @@ private fun MushafSinglePageContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 36.dp, vertical = 22.dp)
+            .padding(
+                horizontal = if (isFullscreen55) 44.dp else 36.dp,
+                vertical = if (isFullscreen55) 18.dp else 22.dp
+            )
             .verticalScroll(scrollState),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center

@@ -163,37 +163,51 @@ class TvScreensAndRemoteNavigationTest {
 
         composeRule.setContent {
             NoorWaRahmaTvTheme(AppLanguage.ARABIC) {
-                QuranReaderScreen(
+                TvSidebarScaffold(
                     language = AppLanguage.ARABIC,
-                    surahs = surahs,
-                    reciters = reciters,
-                    favorites = emptyList(),
-                    playback = QuranPlaybackState(),
-                    initialSurahNumber = 1,
-                    initialPageNumber = 1,
-                    fontSizeSp = 30f,
-                    nightMode = false,
-                    observeSurahAyahs = { flowOf(ayahs) },
-                    observePageAyahs = { flowOf(ayahs) },
-                    onSaveLastRead = { _, _, _ -> },
-                    onAddBookmark = { _, _, _ -> },
-                    onToggleAyahFavorite = { _, _, _ -> },
-                    onChangeFontSize = {},
-                    onToggleNightMode = {},
-                    onPlayCurrentSurah = {},
-                    onPlaySingleAyah = { _, _, r -> pickedReciterId = r.id },
-                    onPlayFromAyah = { _, _, _ -> },
-                    onTogglePlayPause = {},
-                    onNextAudio = {},
-                    onPrevAudio = {},
-                    onSetPlaybackSpeed = {},
-                    onSetRepeatMode = { _, _, _ -> },
-                    onStatusToast = { _, _ -> },
-                    onBack = {}
-                )
+                    currentRoute = "quran_reader/1/1",
+                    onNavigateSidebar = {}
+                ) {
+                    QuranReaderScreen(
+                        language = AppLanguage.ARABIC,
+                        surahs = surahs,
+                        reciters = reciters,
+                        favorites = emptyList(),
+                        playback = QuranPlaybackState(),
+                        initialSurahNumber = 1,
+                        initialPageNumber = 1,
+                        fontSizeSp = 30f,
+                        nightMode = false,
+                        observeSurahAyahs = { flowOf(ayahs) },
+                        observePageAyahs = { flowOf(ayahs) },
+                        onSaveLastRead = { _, _, _ -> },
+                        onAddBookmark = { _, _, _ -> },
+                        onToggleAyahFavorite = { _, _, _ -> },
+                        onChangeFontSize = {},
+                        onToggleNightMode = {},
+                        onPlayCurrentSurah = {},
+                        onPlaySingleAyah = { _, _, r -> pickedReciterId = r.id },
+                        onPlayFromAyah = { _, _, _ -> },
+                        onTogglePlayPause = {},
+                        onNextAudio = {},
+                        onPrevAudio = {},
+                        onSetPlaybackSpeed = {},
+                        onSetRepeatMode = { _, _, _ -> },
+                        onStatusToast = { _, _ -> },
+                        onBack = {}
+                    )
+                }
             }
         }
 
+        // In 55-inch Fullscreen mode, sidebar and top toolbar stay hidden; only Mushaf + navigation controls show
+        composeRule.onNodeWithText("الرئيسية").assertDoesNotExist()
+        composeRule.onNodeWithText("الصفحة السابقة").assertExists()
+        composeRule.onNodeWithText("الصفحة التالية").assertExists()
+        composeRule.onNodeWithText("الأدوات").performClick()
+
+        // Tools mode shows Fullscreen 55" button, Select Ayah, and Recitations
+        composeRule.onNodeWithText("ملء الشاشة 55\"").assertExists()
         composeRule.onNodeWithText("تحديد آية").assertExists()
         composeRule.onNodeWithText("تلاوات").performClick()
         composeRule.onNodeWithText("تلاوات الآية — اختر اسم القارئ:").assertExists()

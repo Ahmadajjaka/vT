@@ -101,6 +101,7 @@ fun TvSidebarScaffold(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isAr = language == AppLanguage.ARABIC
+    val isMushafFullscreenRoute = currentRoute.startsWith("quran_reader")
     val normalizedRoute = when {
         currentRoute.startsWith("quran_reader") || currentRoute == "quran_player" -> "quran_hub"
         currentRoute in listOf("duas", "tasbih", "library", "assistant") -> "settings"
@@ -108,56 +109,58 @@ fun TvSidebarScaffold(
     }
 
     Row(modifier = Modifier.fillMaxSize()) {
-        // Persistent Navigation Sidebar
-        Surface(
-            modifier = Modifier
-                .width(TvSpacing.SidebarWidth)
-                .fillMaxHeight(),
-            color = NoorColors.SidebarSurface,
-            border = BorderStroke(0.5.dp, NoorColors.SubtleHairline)
-        ) {
-            Column(
+        // Persistent Navigation Sidebar (hidden automatically during fullscreen Mushaf reading)
+        if (!isMushafFullscreenRoute) {
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .width(TvSpacing.SidebarWidth)
+                    .fillMaxHeight(),
+                color = NoorColors.SidebarSurface,
+                border = BorderStroke(0.5.dp, NoorColors.SubtleHairline)
             ) {
-                // Brand Crest matching top-right logo lockup in reference screens
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 6.dp, bottom = 26.dp)
-                ) {
-                    Text(
-                        text = if (isAr) "نور ورحمة" else "NOOR TV",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            color = NoorColors.SoftGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp
-                        ),
-                        maxLines = 1
-                    )
-                    CrescentEmblem(size = 24.dp, tint = NoorColors.AntiqueGold)
-                }
-
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    primarySidebarItems.forEach { item ->
-                        val active = normalizedRoute == item.route
-                        SidebarNavRow(
-                            item = item,
-                            isAr = isAr,
-                            isActive = active,
-                            onClick = { onNavigateSidebar(item.route) }
+                    // Brand Crest matching top-right logo lockup in reference screens
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 26.dp)
+                    ) {
+                        Text(
+                            text = if (isAr) "نور ورحمة" else "NOOR TV",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                color = NoorColors.SoftGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp
+                            ),
+                            maxLines = 1
                         )
+                        CrescentEmblem(size = 24.dp, tint = NoorColors.AntiqueGold)
+                    }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        primarySidebarItems.forEach { item ->
+                            val active = normalizedRoute == item.route
+                            SidebarNavRow(
+                                item = item,
+                                isAr = isAr,
+                                isActive = active,
+                                onClick = { onNavigateSidebar(item.route) }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Subtle vertical divider & Screen Content Canvas
+        // Screen Content Canvas
         Box(
             modifier = Modifier
                 .weight(1f)
