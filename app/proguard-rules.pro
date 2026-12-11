@@ -1,0 +1,5 @@
+-keepattributes Signature
+-keepattributes *Annotation*
+-keep class com.noorwarahma.tv.data.local.entity.** { *; }
+-keep class com.noorwarahma.tv.domain.model.** { *; }
+-dontwarn org.jetbrains.annotations.**

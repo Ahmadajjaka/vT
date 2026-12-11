@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">نور ورحمة TV</string>
+    <string name="tv_banner_title">نور ورحمة TV</string>
+    <string name="adhan_channel_name">تنبيهات الصلاة والأذان</string>
+    <string name="adhan_channel_description">إشعارات مواقيت الصلاة وتشغيل الأذان</string>
+    <string name="quran_channel_name">تلاوة القرآن الكريم</string>
+    <string name="quran_channel_description">التحكم بتشغيل تلاوة القرآن في الخلفية</string>
+</resources>

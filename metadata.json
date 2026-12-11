@@ -1,0 +1,6 @@
+{
+  "name": "NOOR WA RAHMA TV | نور ورحمة TV",
+  "description": "Native Android TV / Google TV Islamic application built with Kotlin, Jetpack Compose, Room, Media3 ExoPlayer, and automated GitHub Actions APK pipeline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

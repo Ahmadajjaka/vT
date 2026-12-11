@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NoorWaRahmaTV" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/midnight_navy</item>
+        <item name="android:colorPrimary">@color/antique_gold</item>
+        <item name="android:windowOverscan">true</item>
+    </style>
+
+    <color name="midnight_navy">#071526</color>
+    <color name="deep_navy">#0B1C30</color>
+    <color name="royal_blue">#173957</color>
+    <color name="antique_gold">#D8B56D</color>
+    <color name="ivory">#F6F0E4</color>
+</resources>

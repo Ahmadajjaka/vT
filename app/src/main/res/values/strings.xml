@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NOOR WA RAHMA TV</string>
+    <string name="tv_banner_title">NOOR WA RAHMA TV</string>
+    <string name="adhan_channel_name">Adhan &amp; Prayer Alerts</string>
+    <string name="adhan_channel_description">Prayer time reminders and Adhan alerts</string>
+    <string name="quran_channel_name">Quran Recitation</string>
+    <string name="quran_channel_description">Background Quran audio playback controls</string>
+</resources>
