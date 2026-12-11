@@ -103,7 +103,7 @@ class QuranAndDataIntegrityTest {
             )
             assertEquals(6, entries.size)
             for (i in 0 until entries.lastIndex) {
-                assertTrue(entries[i].timeMillis < entries[i + 1].timeMillis)
+                assertTrue(entries[i].epochMillis < entries[i + 1].epochMillis)
             }
         }
     }
