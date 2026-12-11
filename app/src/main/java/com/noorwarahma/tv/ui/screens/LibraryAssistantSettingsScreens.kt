@@ -23,6 +23,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.noorwarahma.tv.data.local.entity.*
 import com.noorwarahma.tv.data.repository.SalawatItem
 import com.noorwarahma.tv.domain.model.*
