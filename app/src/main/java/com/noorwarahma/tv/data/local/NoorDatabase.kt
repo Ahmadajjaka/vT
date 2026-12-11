@@ -24,9 +24,10 @@ import com.noorwarahma.tv.data.local.entity.*
         PrayerSettingsEntity::class,
         PrayerNotificationEntity::class,
         AppSettingsEntity::class,
-        IslamicOccasionEntity::class
+        IslamicOccasionEntity::class,
+        QuranSurahProgressEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class NoorDatabase : RoomDatabase() {
@@ -46,6 +47,23 @@ abstract class NoorDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE QuranAyah ADD COLUMN textImlaey TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE QuranAyah ADD COLUMN lineStart INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE QuranAyah ADD COLUMN lineEnd INTEGER NOT NULL DEFAULT 15")
+                db.execSQL("ALTER TABLE QuranAyah ADD COLUMN tafsirMuyassar TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE QuranAyah ADD COLUMN translationEn TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Reciter ADD COLUMN everyAyahFolder TEXT NOT NULL DEFAULT ''")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS QuranSurahProgress (" +
+                        "surahNumber INTEGER NOT NULL PRIMARY KEY, " +
+                        "maxAyahRead INTEGER NOT NULL, " +
+                        "updatedAtMillis INTEGER NOT NULL)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: NoorDatabase? = null
 
@@ -56,7 +74,7 @@ abstract class NoorDatabase : RoomDatabase() {
                     NoorDatabase::class.java,
                     "noor_wa_rahma_tv.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

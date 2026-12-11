@@ -6,14 +6,19 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,9 +28,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.noorwarahma.tv.data.local.entity.DhikrEntity
@@ -35,23 +47,31 @@ import com.noorwarahma.tv.data.local.entity.TasbihSessionEntity
 import com.noorwarahma.tv.domain.model.AppLanguage
 import com.noorwarahma.tv.domain.model.QiblaResult
 import com.noorwarahma.tv.presentation.TvClockState
+import com.noorwarahma.tv.ui.components.TvCircularIconButton
 import com.noorwarahma.tv.ui.components.TvFocusableButton
 import com.noorwarahma.tv.ui.components.TvTopBar
 import com.noorwarahma.tv.ui.theme.NoorColors
 import com.noorwarahma.tv.ui.theme.TvSpacing
+import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class AdhkarCategory(val key: String, val ar: String, val en: String) {
-    MORNING("MORNING", "أذكار الصباح", "Morning"),
-    EVENING("EVENING", "أذكار المساء", "Evening"),
-    SLEEP("SLEEP", "أذكار النوم", "Sleep"),
-    WAKING("WAKING", "أذكار الاستيقاظ", "Waking"),
-    PRAYER("PRAYER", "أذكار الصلاة", "Prayer"),
-    AFTER_PRAYER("AFTER_PRAYER", "بعد الصلاة", "After Prayer"),
-    GENERAL("GENERAL", "أذكار عامة", "General")
+enum class AdhkarCategory(val key: String, val ar: String, val en: String, val descAr: String, val descEn: String) {
+    MORNING("MORNING", "أذكار الصباح", "Morning Adhkar", "من أذكار الصباح اليومية", "Daily Morning Remembrances"),
+    EVENING("EVENING", "أذكار المساء", "Evening Adhkar", "من أذكار المساء اليومية", "Daily Evening Remembrances"),
+    SLEEP("SLEEP", "أذكار النوم", "Sleep Adhkar", "من أذكار النوم المأثورة", "Prophetic Sleep Remembrances"),
+    WAKING("WAKING", "أذكار الاستيقاظ", "Waking Adhkar", "أذكار الاستيقاظ من النوم", "Waking Remembrances"),
+    PRAYER("PRAYER", "أذكار الصلاة", "Prayer Adhkar", "أذكار الصلاة والتسبيح", "Prayer Remembrances"),
+    AFTER_PRAYER("AFTER_PRAYER", "بعد الصلاة", "After Prayer", "أذكار بعد السلام من الصلاة", "Post-Prayer Remembrances"),
+    GENERAL("GENERAL", "أذكار عامة", "General Adhkar", "أذكار وجوامع الكلم", "General Remembrances")
 }
 
+/**
+ * Panel 6 of the Reference Collage: الأذكار — أذكار الصباح والمساء
+ * Dark emerald category header card, central Ivory Parchment (#EFE6D2) Dhikr card with dark sepia ink,
+ * flanking circular - / + buttons around large counter, and bottom pill toggle for Evening/Morning Adhkar.
+ */
 @Composable
 fun AdhkarScreen(
     language: AppLanguage,
@@ -69,28 +89,37 @@ fun AdhkarScreen(
     val filtered = remember(adhkar, category) { adhkar.filter { it.category == category.key } }
     var index by remember(category) { mutableIntStateOf(0) }
     val current = filtered.getOrNull(index.coerceIn(0, (filtered.size - 1).coerceAtLeast(0)))
-    var remainingReps by remember(current?.id) { mutableIntStateOf(current?.repeatCount ?: 1) }
+    var countDone by remember(current?.id) { mutableIntStateOf(0) }
     val favKeys = remember(favorites) { favorites.map { it.key }.toSet() }
-    val countBtnFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { countBtnFocus.requestFocus() } }
+    val plusBtnFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { plusBtnFocus.requestFocus() } }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = TvSpacing.SafeAreaVertical),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TvTopBar(
-            language = language,
-            digitalClock = clock.digitalClock,
-            gregorianDate = clock.gregorianDate,
-            hijriDate = if (isAr) clock.hijriInfo.formattedAr else clock.hijriInfo.formattedEn,
-            cityName = cityName,
-            isOnline = isOnline,
-            onOpenSettings = onOpenSettings,
-            onBack = onBack
-        )
+        // Centered Header
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (isAr) "الأذكار" else "Adhkar",
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    color = NoorColors.SoftGold,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Text(
+                text = if (isAr) "أذكار الصباح والمساء" else "Morning & Evening Adhkar",
+                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+            )
+        }
 
+        // Category Quick Strip (Morning / Evening / Sleep / After Prayer / ...)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(AdhkarCategory.entries) { cat ->
                 TvFocusableButton(
@@ -103,103 +132,198 @@ fun AdhkarScreen(
         }
 
         if (current != null) {
+            val targetCount = current.repeatCount.coerceAtLeast(1)
             val favKey = "DHIKR_${current.id}"
             val isFav = favKeys.contains(favKey)
 
+            // Main Framed Card Pair: Dark Emerald Header + Ivory Parchment Body
             Surface(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                shape = TvSpacing.CardRadius,
-                color = NoorColors.DeepNavy,
-                border = BorderStroke(1.dp, NoorColors.HairlineBorder)
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(0.76f),
+                shape = RoundedCornerShape(16.dp),
+                color = NoorColors.CardEmerald,
+                border = BorderStroke(1.dp, NoorColors.SubtleHairline)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(28.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Emerald Top Banner
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = if (isAr) current.titleAr else current.titleEn,
-                            style = MaterialTheme.typography.headlineMedium.copy(color = NoorColors.SoftGold)
+                        Icon(
+                            imageVector = if (category == AdhkarCategory.EVENING || category == AdhkarCategory.SLEEP) {
+                                Icons.Default.NightsStay
+                            } else {
+                                Icons.Default.WbSunny
+                            },
+                            contentDescription = null,
+                            tint = NoorColors.AntiqueGold,
+                            modifier = Modifier.size(22.dp)
                         )
                         Text(
-                            text = "${index + 1} / ${filtered.size} · ${if (isAr) "التكرار" else "Repeat"}: ${current.repeatCount}",
-                            style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.MutedText)
+                            text = if (isAr) current.titleAr else current.titleEn,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = NoorColors.Ivory,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${if (isAr) category.descAr else category.descEn} · (${index + 1}/${filtered.size})",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
                         )
                     }
 
-                    Box(
+                    // Ivory Parchment Card (#EFE6D2) matching Panel 6 directly
+                    Surface(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp)
-                            .verticalScroll(rememberScrollState()),
-                        contentAlignment = Alignment.Center
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = NoorColors.IvoryPaper,
+                        border = BorderStroke(1.dp, NoorColors.IvoryPaperBorder)
                     ) {
-                        Text(
-                            text = current.textAr,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 24.sp,
-                                lineHeight = 42.sp,
-                                color = NoorColors.Ivory
-                            ),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = if (isAr) "المصدر: ${current.sourceAr}" else "Source: ${current.sourceEn}",
-                            style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.AntiqueGold)
-                        )
-                        Text(
-                            text = if (isAr) current.virtueAr else current.virtueEn,
-                            style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 28.dp, vertical = 16.dp)
+                                .verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = current.textAr,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = 23.sp,
+                                    lineHeight = 38.sp,
+                                    color = NoorColors.IvoryParchmentInk
+                                ),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = if (isAr) current.sourceAr else current.sourceEn,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = Color(0xFF6B532B),
+                                    fontSize = 12.sp
+                                ),
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
             }
 
+            // Counter Row: Circular - | Large Count / Target | Circular + (plus Prev/Next & Star)
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(0.76f),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                TvFocusableButton(
-                    text = if (isAr) "السابق" else "Previous",
-                    onClick = { if (index > 0) index-- }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvFocusableButton(
-                        text = if (remainingReps > 0) {
-                            if (isAr) "تسبيح الذكر (المتبقي: $remainingReps)" else "Count ($remainingReps left)"
-                        } else {
-                            if (isAr) "اكتمل الذكر ✓" else "Completed ✓"
-                        },
-                        isPrimary = true,
-                        focusRequester = countBtnFocus,
+                        text = if (isAr) "السابق" else "Prev",
+                        compact = true,
+                        onClick = { if (index > 0) index-- }
+                    )
+                    TvCircularIconButton(
+                        icon = Icons.Default.Remove,
+                        contentDescription = if (isAr) "إنقاص" else "Decrement",
+                        onClick = { if (countDone > 0) countDone-- }
+                    )
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = countDone.toString(),
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            color = NoorColors.Ivory,
+                            fontSize = 34.sp,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                    Text(
+                        text = "/ $targetCount",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = NoorColors.MutedText,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TvCircularIconButton(
+                        icon = Icons.Default.Add,
+                        contentDescription = if (isAr) "تسبيح" else "Increment",
+                        isHighlighted = true,
+                        focusRequester = plusBtnFocus,
                         onClick = {
-                            if (remainingReps > 1) {
-                                remainingReps--
+                            if (countDone + 1 < targetCount) {
+                                countDone++
                             } else {
-                                remainingReps = 0
+                                countDone = targetCount
                                 if (index < filtered.lastIndex) index++
                             }
                         }
                     )
                     TvFocusableButton(
-                        text = if (isFav) (if (isAr) "في المفضلة ★" else "Favorited ★") else (if (isAr) "إضافة للمفضلة ☆" else "Favorite ☆"),
+                        text = if (isFav) "★" else "☆",
+                        compact = true,
                         onClick = { onToggleFavorite(current, isFav) }
                     )
+                    TvFocusableButton(
+                        text = if (isAr) "التالي" else "Next",
+                        compact = true,
+                        onClick = { if (index < filtered.lastIndex) index++ }
+                    )
                 }
-                TvFocusableButton(
-                    text = if (isAr) "التالي" else "Next",
-                    onClick = { if (index < filtered.lastIndex) index++ }
-                )
+            }
+
+            // Bottom Pill Button (الانتقال إلى أذكار المساء / الصباح) matching Panel 6
+            val switchToMorning = category != AdhkarCategory.MORNING
+            Surface(
+                onClick = {
+                    category = if (switchToMorning) AdhkarCategory.MORNING else AdhkarCategory.EVENING
+                },
+                shape = TvSpacing.PillRadius,
+                color = NoorColors.CardEmerald,
+                border = BorderStroke(1.dp, NoorColors.HairlineBorder),
+                modifier = Modifier.fillMaxWidth(0.76f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (switchToMorning) Icons.Default.WbSunny else Icons.Default.NightsStay,
+                        contentDescription = null,
+                        tint = NoorColors.SoftGold,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (switchToMorning) {
+                            if (isAr) "الانتقال إلى أذكار الصباح" else "Switch to Morning Adhkar"
+                        } else {
+                            if (isAr) "الانتقال إلى أذكار المساء" else "Switch to Evening Adhkar"
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            color = NoorColors.Ivory,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                }
             }
         }
     }
@@ -264,36 +388,45 @@ fun DuasScreen(
             Surface(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 shape = TvSpacing.CardRadius,
-                color = NoorColors.DeepNavy,
+                color = NoorColors.CardEmerald,
                 border = BorderStroke(1.dp, NoorColors.HairlineBorder)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(28.dp),
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "${if (isAr) current.titleAr else current.titleEn} · (${index + 1}/${filtered.size})",
                         style = MaterialTheme.typography.headlineMedium.copy(color = NoorColors.SoftGold)
                     )
-                    Box(
+                    Surface(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp)
-                            .verticalScroll(rememberScrollState()),
-                        contentAlignment = Alignment.Center
+                            .padding(vertical = 10.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = NoorColors.IvoryPaper,
+                        border = BorderStroke(1.dp, NoorColors.IvoryPaperBorder)
                     ) {
-                        Text(
-                            text = current.textAr,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 26.sp,
-                                lineHeight = 44.sp,
-                                color = NoorColors.Ivory
-                            ),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp)
+                                .verticalScroll(rememberScrollState()),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = current.textAr,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = 25.sp,
+                                    lineHeight = 42.sp,
+                                    color = NoorColors.IvoryParchmentInk
+                                ),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -386,11 +519,10 @@ fun TasbihScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Giant TV Tasbih Counter
             Surface(
                 modifier = Modifier.weight(1.2f).fillMaxHeight(),
                 shape = TvSpacing.CardRadius,
-                color = NoorColors.DeepNavy,
+                color = NoorColors.CardEmerald,
                 border = BorderStroke(1.dp, NoorColors.HairlineBorder)
             ) {
                 Column(
@@ -412,7 +544,7 @@ fun TasbihScreen(
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawCircle(
-                                color = NoorColors.RoyalBlue,
+                                color = NoorColors.ActiveOliveFill,
                                 style = Stroke(width = 12f)
                             )
                             val sweep = ((count.toFloat() / target.coerceAtLeast(1).toFloat()) * 360f).coerceIn(0f, 360f)
@@ -470,7 +602,6 @@ fun TasbihScreen(
                 }
             }
 
-            // Right Controls & Saved History (scrollable cleanly on 540dp TV height)
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -478,7 +609,7 @@ fun TasbihScreen(
                 item {
                     Surface(
                         shape = TvSpacing.CardRadius,
-                        color = NoorColors.DeepNavy,
+                        color = NoorColors.CardEmerald,
                         border = BorderStroke(1.dp, NoorColors.SubtleHairline)
                     ) {
                         Row(
@@ -551,7 +682,7 @@ fun TasbihScreen(
                 items(sessions.take(10), key = { it.id }) { s ->
                     Surface(
                         shape = TvSpacing.ButtonRadius,
-                        color = NoorColors.DeepNavy
+                        color = NoorColors.CardEmerald
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -567,6 +698,11 @@ fun TasbihScreen(
     }
 }
 
+/**
+ * Panel 5 of the Reference Collage: القبلة — اتجاه مكة المكرمة
+ * Radial compass dial with golden needle, center Kaaba emblem, Arabic cardinals (ش ق ج غ),
+ * outer azimuth marker, and clean 2-card Qibla Bearing & Kaaba Distance bottom bar.
+ */
 @Composable
 fun QiblaScreen(
     language: AppLanguage,
@@ -578,130 +714,260 @@ fun QiblaScreen(
     onBack: () -> Unit
 ) {
     val isAr = language == AppLanguage.ARABIC
-    val backFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { backFocus.requestFocus() } }
+    val formattedDist = remember(qibla.distanceKm) {
+        NumberFormat.getIntegerInstance(Locale.US).format(qibla.distanceKm.toInt())
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = TvSpacing.SafeAreaVertical),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        TvTopBar(
-            language = language,
-            digitalClock = clock.digitalClock,
-            gregorianDate = clock.gregorianDate,
-            hijriDate = if (isAr) clock.hijriInfo.formattedAr else clock.hijriInfo.formattedEn,
-            cityName = cityName,
-            isOnline = isOnline,
-            onOpenSettings = onOpenSettings,
-            onBack = onBack,
-            backFocusRequester = backFocus
-        )
-
-        Row(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(28.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // Centered Header
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Precision Mathematical Qibla Azimuth Dial with Degree Ticks & Cardinals
-            Surface(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                shape = TvSpacing.CardRadius,
-                color = NoorColors.DeepNavy,
-                border = BorderStroke(1.dp, NoorColors.HairlineBorder)
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Canvas(modifier = Modifier.size(270.dp)) {
-                        val r = size.minDimension / 2f
-                        val c = Offset(size.width / 2f, size.height / 2f)
-                        drawCircle(color = NoorColors.RoyalBlue, radius = r, style = Stroke(width = 4f))
-                        drawCircle(color = NoorColors.AntiqueGold.copy(alpha = 0.35f), radius = r * 0.78f, style = Stroke(width = 2f))
+            Text(
+                text = if (isAr) "القبلة" else "Qibla",
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    color = NoorColors.SoftGold,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Text(
+                text = if (isAr) "اتجاه مكة المكرمة" else "Direction of Makkah",
+                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+            )
+        }
 
-                        // 24 compass degree ticks (every 15 degrees)
-                        for (deg in 0 until 360 step 15) {
-                            val tickRad = Math.toRadians(deg - 90.0)
-                            val inner = if (deg % 90 == 0) 0.84f else 0.90f
-                            val start = Offset(
-                                c.x + (r * inner * cos(tickRad)).toFloat(),
-                                c.y + (r * inner * sin(tickRad)).toFloat()
+        // Centered Precision Qibla Dial with Center Kaaba Icon
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(290.dp)) {
+                val r = size.minDimension / 2f
+                val c = Offset(size.width / 2f, size.height / 2f)
+
+                // Soft radial emerald spotlight behind compass
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            NoorColors.ActiveOliveFill.copy(alpha = 0.50f),
+                            NoorColors.EmeraldCanvas.copy(alpha = 0.0f)
+                        ),
+                        center = c,
+                        radius = r * 1.15f
+                    ),
+                    radius = r * 1.15f
+                )
+
+                // Outer dashed orbit
+                drawCircle(
+                    color = NoorColors.AntiqueGold.copy(alpha = 0.35f),
+                    radius = r * 0.96f,
+                    style = Stroke(
+                        width = 1.6f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 10f), 0f)
+                    )
+                )
+                // Main compass ring
+                drawCircle(
+                    color = NoorColors.AntiqueGold.copy(alpha = 0.55f),
+                    radius = r * 0.76f,
+                    style = Stroke(width = 2.0f)
+                )
+                drawCircle(
+                    color = NoorColors.AntiqueGold.copy(alpha = 0.25f),
+                    radius = r * 0.50f,
+                    style = Stroke(width = 1.2f)
+                )
+
+                // 24 subtle radial ticks
+                for (deg in 0 until 360 step 15) {
+                    val tr = Math.toRadians(deg - 90.0)
+                    val inner = if (deg % 90 == 0) 0.66f else 0.72f
+                    val outer = 0.76f
+                    drawLine(
+                        color = if (deg % 90 == 0) NoorColors.SoftGold else NoorColors.MutedGold.copy(alpha = 0.45f),
+                        start = Offset(c.x + (r * inner * cos(tr)).toFloat(), c.y + (r * inner * sin(tr)).toFloat()),
+                        end = Offset(c.x + (r * outer * cos(tr)).toFloat(), c.y + (r * outer * sin(tr)).toFloat()),
+                        strokeWidth = if (deg % 90 == 0) 2.8f else 1.2f
+                    )
+                }
+
+                // Golden needle pointing precisely toward qibla.bearingDegrees
+                val qiblaRad = Math.toRadians(qibla.bearingDegrees - 90.0)
+                val tip = Offset(
+                    c.x + (r * 0.68f * cos(qiblaRad)).toFloat(),
+                    c.y + (r * 0.68f * sin(qiblaRad)).toFloat()
+                )
+                val tail = Offset(
+                    c.x - (r * 0.42f * cos(qiblaRad)).toFloat(),
+                    c.y - (r * 0.42f * sin(qiblaRad)).toFloat()
+                )
+                val perpX = (-(sin(qiblaRad)) * 10f).toFloat()
+                val perpY = (cos(qiblaRad) * 10f).toFloat()
+
+                val needlePath = Path().apply {
+                    moveTo(tip.x, tip.y)
+                    lineTo(c.x + perpX, c.y + perpY)
+                    lineTo(tail.x, tail.y)
+                    lineTo(c.x - perpX, c.y - perpY)
+                    close()
+                }
+                drawPath(needlePath, color = NoorColors.AntiqueGold)
+
+                // Outer Kaaba azimuth indicator on the dotted circle
+                val kaabaOrbit = Offset(
+                    c.x + (r * 0.96f * cos(qiblaRad)).toFloat(),
+                    c.y + (r * 0.96f * sin(qiblaRad)).toFloat()
+                )
+                drawRect(
+                    color = NoorColors.IvoryParchmentInk,
+                    topLeft = Offset(kaabaOrbit.x - 10f, kaabaOrbit.y - 10f),
+                    size = Size(20f, 20f)
+                )
+                drawRect(
+                    color = NoorColors.AntiqueGold,
+                    topLeft = Offset(kaabaOrbit.x - 10f, kaabaOrbit.y - 4f),
+                    size = Size(20f, 4f)
+                )
+
+                // Center stylized Kaaba cube with Kiswah gold band
+                val kSize = 44f
+                drawRect(
+                    color = Color(0xFF141311),
+                    topLeft = Offset(c.x - kSize / 2f, c.y - kSize / 2f),
+                    size = Size(kSize, kSize)
+                )
+                drawRect(
+                    color = NoorColors.AntiqueGold,
+                    topLeft = Offset(c.x - kSize / 2f, c.y - kSize / 2f),
+                    size = Size(kSize, kSize),
+                    style = Stroke(width = 2.2f)
+                )
+                drawRect(
+                    color = NoorColors.AntiqueGold,
+                    topLeft = Offset(c.x - kSize / 2f, c.y - kSize * 0.22f),
+                    size = Size(kSize, 7f)
+                )
+            }
+
+            // Cardinal Labels matching Reference Panel 5 (ش ق ج غ in AR, N E S W in EN)
+            Text(
+                text = if (isAr) "ش" else "N",
+                style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.SoftGold, fontWeight = FontWeight.Bold),
+                modifier = Modifier.offset(y = (-132).dp)
+            )
+            Text(
+                text = if (isAr) "ج" else "S",
+                style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.MutedText),
+                modifier = Modifier.offset(y = 132.dp)
+            )
+            Text(
+                text = if (isAr) "ق" else "E",
+                style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.MutedText),
+                modifier = Modifier.offset(x = if (isAr) (-132).dp else 132.dp)
+            )
+            Text(
+                text = if (isAr) "غ" else "W",
+                style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.MutedText),
+                modifier = Modifier.offset(x = if (isAr) 132.dp else (-132).dp)
+            )
+        }
+
+        // Bottom 2-Card Metric Bar: اتجاه القبلة | المسافة إلى الكعبة
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(0.62f),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    color = NoorColors.CardEmerald,
+                    border = BorderStroke(1.dp, NoorColors.SubtleHairline)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = if (isAr) "اتجاه القبلة" else "Qibla Direction",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
                             )
-                            val end = Offset(
-                                c.x + (r * 0.98f * cos(tickRad)).toFloat(),
-                                c.y + (r * 0.98f * sin(tickRad)).toFloat()
-                            )
-                            drawLine(
-                                color = if (deg % 90 == 0) NoorColors.SoftGold else NoorColors.MutedText.copy(alpha = 0.45f),
-                                start = start,
-                                end = end,
-                                strokeWidth = if (deg % 90 == 0) 3.5f else 1.5f
+                            Text(
+                                text = "${qibla.bearingDegrees.toInt()}°",
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    color = NoorColors.Ivory,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                )
                             )
                         }
-
-                        val rad = Math.toRadians(qibla.bearingDegrees - 90.0)
-                        val tip = Offset(
-                            x = c.x + (r * 0.72f * cos(rad)).toFloat(),
-                            y = c.y + (r * 0.72f * sin(rad)).toFloat()
+                        Icon(
+                            imageVector = Icons.Default.Explore,
+                            contentDescription = null,
+                            tint = NoorColors.SoftGold,
+                            modifier = Modifier.size(22.dp)
                         )
-                        drawLine(
-                            color = NoorColors.AntiqueGold,
-                            start = c,
-                            end = tip,
-                            strokeWidth = 10f
-                        )
-                        drawCircle(color = NoorColors.SoftGold, radius = 14f, center = tip)
-                        drawCircle(color = NoorColors.Ivory, radius = 8f, center = c)
                     }
-                    Text("N", style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.SoftGold), modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
-                    Text("S", style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.MutedText), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp))
-                    Text("E", style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.MutedText), modifier = Modifier.align(Alignment.CenterEnd).padding(end = 22.dp))
-                    Text("W", style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.MutedText), modifier = Modifier.align(Alignment.CenterStart).padding(start = 22.dp))
                 }
-            }
-
-            Column(
-                modifier = Modifier.weight(1.2f),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = if (isAr) "اتجاه القبلة الحسابي" else "Computed Qibla Bearing",
-                    style = MaterialTheme.typography.headlineLarge.copy(color = NoorColors.SoftGold)
-                )
-                Text(
-                    text = "${String.format(java.util.Locale.US, "%.1f", qibla.bearingDegrees)}° (${if (isAr) qibla.cardinalAr else qibla.cardinalEn})",
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        color = NoorColors.Ivory,
-                        fontFeatureSettings = "tnum"
-                    )
-                )
-                Text(
-                    text = if (isAr) {
-                        "المسافة إلى الكعبة المشرفة: ${qibla.distanceKm.toInt()} كم"
-                    } else {
-                        "Distance to the Kaaba: ${qibla.distanceKm.toInt()} km"
-                    },
-                    style = MaterialTheme.typography.headlineMedium.copy(color = NoorColors.AntiqueGold)
-                )
 
                 Surface(
-                    shape = TvSpacing.CardRadius,
-                    color = NoorColors.RoyalBlue.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, NoorColors.HairlineBorder)
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    color = NoorColors.CardEmerald,
+                    border = BorderStroke(1.dp, NoorColors.SubtleHairline)
                 ) {
-                    val notice = if (qibla.isTvSensorSupported) {
-                        if (isAr) "تُحسب الزاوية جغرافياً باتجاه الشمال الحقيقي (0° شمال، 90° شرق). تأكد من توجيه القياس نحو الشمال الجغرافي."
-                        else "Angle is measured clockwise from True North (0° North, 90° East)."
-                    } else {
-                        if (isAr) "تنبيه لأجهزة التلفاز: أجهزة TCL / Android TV لا تحتوي غالباً على حساس بوصلة مغناطيسي؛ لذا يعرض التطبيق الزاوية الحسابية الدقيقة من إحداثيات مدينتك باتجاه الشمال الحقيقي ولا يدّعي دوران التلفاز الفيزيائي."
-                        else "TV Hardware Notice: Most Android TVs lack a physical magnetometer sensor. This screen shows the exact geodesic angle clockwise from True North based on your city coordinates."
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = if (isAr) "المسافة إلى الكعبة" else "Distance to Kaaba",
+                                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+                            )
+                            Text(
+                                text = if (isAr) "$formattedDist كم" else "$formattedDist km",
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    color = NoorColors.Ivory,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = null,
+                            tint = NoorColors.SoftGold,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
-                    Text(
-                        text = notice,
-                        style = MaterialTheme.typography.bodyLarge.copy(color = NoorColors.Ivory),
-                        modifier = Modifier.padding(18.dp)
-                    )
                 }
             }
+
+            Text(
+                text = if (isAr) {
+                    "$cityName · زاوية حسابية دقيقة من الشمال الحقيقي (${if (qibla.isTvSensorSupported) "حساس نشط" else "حساب جغرافي للتلفاز"})"
+                } else {
+                    "$cityName · Computed geodesic bearing clockwise from True North"
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText, fontSize = 12.sp)
+            )
         }
     }
 }

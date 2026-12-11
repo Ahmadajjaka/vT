@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -31,6 +32,7 @@ import com.noorwarahma.tv.presentation.TvClockState
 import com.noorwarahma.tv.ui.components.TvFocusableButton
 import com.noorwarahma.tv.ui.components.TvFocusableCard
 import com.noorwarahma.tv.ui.components.TvTopBar
+import com.noorwarahma.tv.ui.theme.KfgqpcUthmaniFontFamily
 import com.noorwarahma.tv.ui.theme.NoorColors
 import com.noorwarahma.tv.ui.theme.TvSpacing
 
@@ -105,8 +107,8 @@ fun IslamicLibraryScreen(
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         shape = TvSpacing.CardRadius,
-                        color = NoorColors.DeepNavy,
-                        border = BorderStroke(1.dp, NoorColors.HairlineBorder)
+                        color = NoorColors.MushafManuscriptBg,
+                        border = BorderStroke(1.2.dp, NoorColors.AntiqueGold)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(28.dp).verticalScroll(rememberScrollState()),
@@ -117,10 +119,10 @@ fun IslamicLibraryScreen(
                                 style = MaterialTheme.typography.headlineMedium.copy(color = NoorColors.SoftGold)
                             )
                             Text(
-                                text = "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَّهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَن ذَا الَّذِي يَشْفَعُ عِندَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِّنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ",
+                                text = "ٱللَّهُ لَآ إِلَٰهَ إِلَّا هُوَ ٱلۡحَيُّ ٱلۡقَيُّومُۚ لَا تَأۡخُذُهُۥ سِنَةٞ وَلَا نَوۡمٞۚ لَّهُۥ مَا فِي ٱلسَّمَٰوَٰتِ وَمَا فِي ٱلۡأَرۡضِۗ مَن ذَا ٱلَّذِي يَشۡفَعُ عِندَهُۥٓ إِلَّا بِإِذۡنِهِۦۚ يَعۡلَمُ مَا بَيۡنَ أَيۡدِيهِمۡ وَمَا خَلۡفَهُمۡۖ وَلَا يُحِيطُونَ بِشَيۡءٖ مِّنۡ عِلۡمِهِۦٓ إِلَّا بِمَا شَآءَۚ وَسِعَ كُرۡسِيُّهُ ٱلسَّمَٰوَٰتِ وَٱلۡأَرۡضَۖ وَلَا يَـُٔودُهُۥ حِفۡظُهُمَاۚ وَهُوَ ٱلۡعَلِيُّ ٱلۡعَظِيمُ ٢٥٥",
                                 style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontFamily = FontFamily.Serif,
-                                    lineHeight = 46.sp,
+                                    fontFamily = KfgqpcUthmaniFontFamily,
+                                    lineHeight = 52.sp,
                                     color = NoorColors.Ivory
                                 )
                             )
@@ -137,7 +139,7 @@ fun IslamicLibraryScreen(
                         items(salawat, key = { it.id }) { item ->
                             Surface(
                                 shape = TvSpacing.CardRadius,
-                                color = NoorColors.DeepNavy,
+                                color = NoorColors.CardEmerald,
                                 border = BorderStroke(1.dp, NoorColors.HairlineBorder)
                             ) {
                                 Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -147,7 +149,7 @@ fun IslamicLibraryScreen(
                                     )
                                     Text(
                                         text = item.textAr,
-                                        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif, lineHeight = 40.sp)
+                                        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif, lineHeight = 42.sp)
                                     )
                                     Text(
                                         text = if (isAr) item.sourceAr else item.sourceEn,
@@ -186,7 +188,7 @@ fun IslamicLibraryScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Surface(
                             shape = TvSpacing.CardRadius,
-                            color = NoorColors.RoyalBlue,
+                            color = NoorColors.ActiveOliveFill,
                             border = BorderStroke(1.dp, NoorColors.AntiqueGold)
                         ) {
                             Row(
@@ -207,7 +209,7 @@ fun IslamicLibraryScreen(
                             items(occasions, key = { it.id }) { occ ->
                                 Surface(
                                     shape = TvSpacing.ButtonRadius,
-                                    color = NoorColors.DeepNavy,
+                                    color = NoorColors.CardEmerald,
                                     border = BorderStroke(1.dp, NoorColors.SubtleHairline)
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -239,6 +241,12 @@ fun IslamicLibraryScreen(
                                     onClick = {
                                         when (fav.itemType) {
                                             "SURAH" -> onOpenSurah(fav.itemId.toIntOrNull() ?: 1, 1)
+                                            "AYAH" -> {
+                                                val parts = fav.itemId.split(":")
+                                                val sNum = parts.getOrNull(0)?.toIntOrNull() ?: 1
+                                                val pageGuess = surahs.firstOrNull { it.surahNumber == sNum }?.startPage ?: 1
+                                                onOpenSurah(sNum, pageGuess)
+                                            }
                                             "DHIKR" -> onNavigate("adhkar")
                                             "DUA" -> onNavigate("duas")
                                         }
@@ -299,7 +307,7 @@ fun AssistantScreen(
 
         Surface(
             shape = TvSpacing.ButtonRadius,
-            color = NoorColors.RoyalBlue.copy(alpha = 0.55f),
+            color = NoorColors.ActiveOliveFill.copy(alpha = 0.72f),
             border = BorderStroke(1.dp, NoorColors.HairlineBorder)
         ) {
             Text(
@@ -356,7 +364,7 @@ fun AssistantScreen(
         Surface(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             shape = TvSpacing.CardRadius,
-            color = NoorColors.DeepNavy,
+            color = NoorColors.CardEmerald,
             border = BorderStroke(1.dp, NoorColors.SubtleHairline)
         ) {
             if (response == null) {
@@ -438,35 +446,84 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = TvSpacing.SafeAreaVertical),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TvTopBar(
-            language = language,
-            digitalClock = clock.digitalClock,
-            gregorianDate = clock.gregorianDate,
-            hijriDate = if (isAr) clock.hijriInfo.formattedAr else clock.hijriInfo.formattedEn,
-            cityName = cityName,
-            isOnline = isOnline,
-            onOpenSettings = {},
-            onBack = onBack,
-            backFocusRequester = firstFocus
-        )
+        // Centered Settings Header matching the 6-screen visual grammar
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (isAr) "الإعدادات" else "Settings",
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    color = NoorColors.SoftGold,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+            Text(
+                text = if (isAr) "التفضيلات، التلاوة، الأذان والأدوات الإسلامية" else "Preferences, Recitation, Adhan & Islamic Tools",
+                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+            )
+        }
 
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
+                SettingRowCard(title = if (isAr) "الأدوات والمكتبة الإسلامية" else "Islamic Tools & Library") {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TvFocusableButton(
+                            text = if (isAr) "الأدعية المأثورة" else "Prophetic Duas",
+                            icon = Icons.Default.VolunteerActivism,
+                            compact = true,
+                            focusRequester = firstFocus,
+                            onClick = { onNavigate("duas") }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "السبحة الإلكترونية" else "Electronic Tasbih",
+                            icon = Icons.Default.TouchApp,
+                            compact = true,
+                            onClick = { onNavigate("tasbih") }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "المكتبة الإسلامية" else "Islamic Library",
+                            icon = Icons.Default.LibraryBooks,
+                            compact = true,
+                            onClick = { onNavigate("library") }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "المساعد الإسلامي" else "Islamic Assistant",
+                            icon = Icons.Default.Search,
+                            compact = true,
+                            onClick = { onNavigate("assistant") }
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "مشغل القرآن والتنزيلات ($downloadsCount)" else "Quran Audio & Downloads ($downloadsCount)",
+                            icon = Icons.Default.GraphicEq,
+                            compact = true,
+                            onClick = { onNavigate("quran_player") }
+                        )
+                    }
+                }
+            }
+
+            item {
                 SettingRowCard(title = if (isAr) "اللغة والاتجاه" else "Language & Direction") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         TvFocusableButton(
                             text = "العربية (RTL)",
                             isSelected = language == AppLanguage.ARABIC,
+                            compact = true,
                             onClick = { onToggleLanguage("ar") }
                         )
                         TvFocusableButton(
                             text = "English (LTR)",
                             isSelected = language == AppLanguage.ENGLISH,
+                            compact = true,
                             onClick = { onToggleLanguage("en") }
                         )
                     }
@@ -474,13 +531,17 @@ fun SettingsScreen(
             }
 
             item {
-                SettingRowCard(title = if (isAr) "المظهر وحجم الخط والخلفيات" else "Appearance, Font Size & Backdrops") {
+                SettingRowCard(title = if (isAr) "مظهر المصحف وحجم الخط العثماني" else "Mushaf Appearance & Uthmani Font Size") {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TvFocusableButton(
-                            text = if (appSettings?.nightReadingMode == true) (if (isAr) "الوضع الليلي للمصحف: مفعل" else "Night Reader: On") else (if (isAr) "الوضع الليلي: متوقف" else "Night Reader: Off"),
+                            text = if (appSettings?.nightReadingMode == true) {
+                                if (isAr) "ورق المصحف الافتراضي: عاجي طبيعي" else "Default Mushaf Paper: Natural Ivory"
+                            } else {
+                                if (isAr) "ورق المصحف الافتراضي: مخطوطة زمردية" else "Default Mushaf Paper: Emerald Manuscript"
+                            },
                             isSelected = appSettings?.nightReadingMode == true,
                             compact = true,
                             onClick = { onToggleNightReading(!(appSettings?.nightReadingMode ?: false)) }
@@ -492,7 +553,7 @@ fun SettingsScreen(
                         )
                         Text(
                             text = "${(appSettings?.quranFontSizeSp ?: 30f).toInt()}sp",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                             modifier = Modifier.align(Alignment.CenterVertically)
                         )
                         TvFocusableButton(
@@ -501,7 +562,7 @@ fun SettingsScreen(
                             onClick = { onChangeFontSize(((appSettings?.quranFontSizeSp ?: 30f) + 2f).coerceAtMost(46f)) }
                         )
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -529,22 +590,22 @@ fun SettingsScreen(
             }
 
             item {
-                SettingRowCard(title = if (isAr) "الصوت والمؤذن ومستوى الأذان والتلاوة" else "Audio, Muezzin & Volume") {
+                SettingRowCard(title = if (isAr) "مستوى صوت الأذان والتلاوة" else "Adhan & Quran Volume") {
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(text = if (isAr) "صوت الأذان:" else "Adhan Vol:", style = MaterialTheme.typography.bodyLarge)
                             TvFocusableButton(text = "-10%", compact = true, onClick = { onAdjustAdhanVolume(((appSettings?.adhanVolume ?: 0.85f) - 0.1f).coerceIn(0f, 1f)) })
-                            Text(text = "${((appSettings?.adhanVolume ?: 0.85f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                            Text(text = "${((appSettings?.adhanVolume ?: 0.85f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                             TvFocusableButton(text = "+10%", compact = true, onClick = { onAdjustAdhanVolume(((appSettings?.adhanVolume ?: 0.85f) + 0.1f).coerceIn(0f, 1f)) })
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(text = if (isAr) "صوت القرآن:" else "Quran Vol:", style = MaterialTheme.typography.bodyLarge)
                             TvFocusableButton(text = "-10%", compact = true, onClick = { onAdjustQuranVolume(((appSettings?.quranVolume ?: 0.9f) - 0.1f).coerceIn(0f, 1f)) })
-                            Text(text = "${((appSettings?.quranVolume ?: 0.9f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                            Text(text = "${((appSettings?.quranVolume ?: 0.9f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
                             TvFocusableButton(text = "+10%", compact = true, onClick = { onAdjustQuranVolume(((appSettings?.quranVolume ?: 0.9f) + 0.1f).coerceIn(0f, 1f)) })
                         }
                     }
@@ -552,7 +613,7 @@ fun SettingsScreen(
             }
 
             item {
-                SettingRowCard(title = if (isAr) "مواقيت الصلاة والتذكيرات والمشغل والتنزيلات" else "Prayers, Reminders & Downloads") {
+                SettingRowCard(title = if (isAr) "مواقيت الصلاة والنسخ الاحتياطي" else "Prayer Schedule & Local Backup") {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -563,18 +624,13 @@ fun SettingsScreen(
                             onClick = { onNavigate("prayer_times") }
                         )
                         TvFocusableButton(
-                            text = if (isAr) "إدارة التنزيلات ($downloadsCount)" else "Manage Downloads ($downloadsCount)",
-                            compact = true,
-                            onClick = { onNavigate("quran_player") }
-                        )
-                        TvFocusableButton(
                             text = if (isAr) "تصدير نسخة احتياطية" else "Export Local Backup",
                             icon = Icons.Default.Backup,
                             compact = true,
                             onClick = onExportBackup
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isAr) {
                             "المدينة الحالية: ${prayerSettings?.cityNameAr ?: ""} · الطريقة: ${prayerSettings?.calculationMethod ?: ""}"
@@ -587,12 +643,12 @@ fun SettingsScreen(
             }
 
             item {
-                SettingRowCard(title = if (isAr) "الخصوصية ومعلومات التطبيق" else "Privacy & App Information") {
+                SettingRowCard(title = if (isAr) "الخصوصية وسلامة المصحف" else "Privacy & Mushaf Integrity") {
                     Text(
                         text = if (isAr) {
-                            "نور ورحمة TV (com.noorwarahma.tv) — يعمل محلياً دون تتبع أو إعلانات أو إرسال موقعك لأي خادم خارجي. يُستخدم الموقع فقط لحساب مواقيت الصلاة واتجاه القبلة على الجهاز.\nسلامة النص القرآني: ${verificationReport?.surahCount ?: 114} سورة · ${verificationReport?.ayahCount ?: 6236} آية."
+                            "نور ورحمة TV (com.noorwarahma.tv) — يعمل محلياً دون تتبع أو إعلانات، مع نسخة مصحف المدينة (حفص) الكاملة + التفسير الميسر + الترجمة الإنجليزية.\nالنص القرآني الموثق: ${verificationReport?.surahCount ?: 114} سورة · ${verificationReport?.ayahCount ?: 6236} آية · ${verificationReport?.pageCount ?: 604} صفحة."
                         } else {
-                            "NOOR WA RAHMA TV (com.noorwarahma.tv) — Offline-first with zero analytics, zero ads, and zero external location sharing. Coordinates remain strictly on-device for prayer and Qibla calculations.\nQuran Integrity: ${verificationReport?.surahCount ?: 114} Surahs · ${verificationReport?.ayahCount ?: 6236} Ayahs."
+                            "NOOR WA RAHMA TV (com.noorwarahma.tv) — Offline-first with zero analytics, zero ads, full 604-page Mushaf Al-Madinah (Hafs) + Tafsir Al-Muyassar + Sahih En bundled.\nVerified Text: ${verificationReport?.surahCount ?: 114} Surahs · ${verificationReport?.ayahCount ?: 6236} Ayahs · ${verificationReport?.pageCount ?: 604} Pages."
                         },
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -609,8 +665,8 @@ private fun SettingRowCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = TvSpacing.CardRadius,
-        color = NoorColors.DeepNavy,
+        shape = RoundedCornerShape(14.dp),
+        color = NoorColors.CardEmerald,
         border = BorderStroke(1.dp, NoorColors.SubtleHairline)
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

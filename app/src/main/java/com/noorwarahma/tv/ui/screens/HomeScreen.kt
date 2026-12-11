@@ -1,16 +1,15 @@
 package com.noorwarahma.tv.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,13 +29,13 @@ import com.noorwarahma.tv.data.local.entity.FavoriteEntity
 import com.noorwarahma.tv.data.local.entity.QuranLastReadEntity
 import com.noorwarahma.tv.domain.model.AppLanguage
 import com.noorwarahma.tv.domain.model.DailyPrayerSchedule
+import com.noorwarahma.tv.domain.model.PrayerType
 import com.noorwarahma.tv.media.QuranPlaybackState
 import com.noorwarahma.tv.prayer.PrayerTimesCalculator
 import com.noorwarahma.tv.presentation.TvClockState
 import com.noorwarahma.tv.ui.components.CrescentEmblem
 import com.noorwarahma.tv.ui.components.PersistentAudioBar
 import com.noorwarahma.tv.ui.components.TvFocusableCard
-import com.noorwarahma.tv.ui.components.TvTopBar
 import com.noorwarahma.tv.ui.theme.NoorColors
 import com.noorwarahma.tv.ui.theme.TvSpacing
 
@@ -50,7 +49,7 @@ data class TvServiceTile(
 )
 
 val homeServiceTiles = listOf(
-    TvServiceTile("quran_hub", "القرآن الكريم", "Holy Quran", "المصحف والسور والفهارس", "Mushaf, Surahs & Search", Icons.AutoMirrored.Filled.MenuBook),
+    TvServiceTile("quran_hub", "القرآن الكريم", "Holy Quran", "المصحف والسور والفهارس", "Mushaf, Surahs & Search", Icons.Default.MenuBook),
     TvServiceTile("prayer_times", "الأذان ومواقيت الصلاة", "Adhan & Prayers", "الحساب الفلكي والتنبيهات", "Schedule & Adhan Alerts", Icons.Default.AccessTime),
     TvServiceTile("adhkar", "الأذكار", "Adhkar", "الصباح والمساء والنوم والصلاة", "Morning, Evening & Prayer", Icons.Default.AutoAwesome),
     TvServiceTile("duas", "الأدعية", "Duas", "أدعية قرآنية ونبوية موثقة", "Quranic & Prophetic Duas", Icons.Default.VolunteerActivism),
@@ -78,168 +77,321 @@ fun TvHomeScreen(
 ) {
     val isAr = language == AppLanguage.ARABIC
     val heroFocusRequester = remember { FocusRequester() }
-    val serviceFocusRequesters = remember { homeServiceTiles.associate { it.route to FocusRequester() } }
 
     LaunchedEffect(Unit) {
-        val target = serviceFocusRequesters[lastFocusedKey] ?: heroFocusRequester
-        runCatching { target.requestFocus() }
+        runCatching { heroFocusRequester.requestFocus() }
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = 18.dp),
+            .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = TvSpacing.SafeAreaVertical),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            TvTopBar(
-                language = language,
-                digitalClock = clock.digitalClock,
-                gregorianDate = clock.gregorianDate,
-                hijriDate = if (isAr) clock.hijriInfo.formattedAr else clock.hijriInfo.formattedEn,
-                cityName = schedule?.cityDisplayName ?: if (isAr) "مكة المكرمة" else "Makkah",
-                isOnline = isOnline,
-                onOpenSettings = {
-                    onFocusKeyChanged("settings")
-                    onNavigate("settings")
-                }
-            )
-        }
-
-        // Dominant Center Hero Card — Next Prayer + Live Countdown
-        item {
-            TvFocusableCard(
-                onClick = {
-                    onFocusKeyChanged("hero_next_prayer")
-                    onNavigate("prayer_times")
-                },
-                focusRequester = heroFocusRequester,
-                onFocused = { onFocusKeyChanged("hero_next_prayer") },
-                padding = PaddingValues(0.dp),
+        // 1. Dusk Mosque Hero Banner (matches Panel 1 top hero)
+        TvFocusableCard(
+            onClick = onContinueLastRead,
+            focusRequester = heroFocusRequester,
+            onFocused = { onFocusKeyChanged("hero_next_prayer") },
+            padding = PaddingValues(0.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1.25f)
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(176.dp)
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(14.dp))
             ) {
-                Box(modifier = Modifier.fillMaxSize().clip(TvSpacing.CardRadius)) {
-                    Image(
-                        painter = painterResource(id = R.drawable.bg_mosque_night),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        NoorColors.MidnightNavy.copy(alpha = 0.94f),
-                                        NoorColors.MidnightNavy.copy(alpha = 0.72f),
-                                        NoorColors.MidnightNavy.copy(alpha = 0.45f)
-                                    )
+                Image(
+                    painter = painterResource(id = R.drawable.bg_mosque_night),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    NoorColors.EmeraldCanvas.copy(alpha = 0.85f),
+                                    NoorColors.DeepEmerald.copy(alpha = 0.35f),
+                                    NoorColors.EmeraldCanvas.copy(alpha = 0.72f)
                                 )
                             )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 28.dp, vertical = 20.dp)
+                ) {
+                    // Crescent emblem top-left in RTL / top-right in LTR
+                    CrescentEmblem(
+                        size = 44.dp,
+                        tint = NoorColors.SoftGold,
+                        modifier = Modifier.align(Alignment.TopEnd)
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 28.dp, vertical = 18.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Hero Brand Title + Tagline on Primary Side
+                    Column(
+                        modifier = Modifier.align(Alignment.TopStart),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = if (isAr) "الصلاة القادمة" else "NEXT PRAYER",
-                                style = MaterialTheme.typography.labelLarge.copy(color = NoorColors.SoftGold)
+                        Text(
+                            text = if (isAr) "نور ورحمة" else "Noor Wa Rahma",
+                            style = MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 42.sp,
+                                color = NoorColors.SoftGold,
+                                fontWeight = FontWeight.Bold
                             )
-                            val nextPrayer = schedule?.nextPrayer
-                            val prayerTitle = if (nextPrayer != null) {
-                                if (isAr) nextPrayer.type.nameAr else nextPrayer.type.nameEn
-                            } else "--"
-                            Text(
-                                text = prayerTitle,
-                                style = MaterialTheme.typography.displayLarge.copy(
-                                    fontSize = 40.sp,
-                                    color = NoorColors.Ivory
-                                )
+                        )
+                        Text(
+                            text = if (isAr) "هداية في لحظة" else "Guidance in Every Moment",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = NoorColors.Ivory.copy(alpha = 0.92f),
+                                fontSize = 16.sp
                             )
-                            Text(
-                                text = "${schedule?.cityDisplayName ?: ""} · ${schedule?.methodDisplayName ?: ""}",
-                                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
-                            )
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(24.dp)
-                        ) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = if (isAr) "موعد الأذان" else "PRAYER TIME",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    text = schedule?.nextPrayer?.formattedTime ?: "--:--",
-                                    style = MaterialTheme.typography.headlineLarge.copy(
-                                        color = NoorColors.SoftGold,
-                                        fontFeatureSettings = "tnum"
-                                    )
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = if (isAr) "العد التنازلي" else "COUNTDOWN",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Text(
-                                    text = PrayerTimesCalculator.formatCountdown(schedule?.countdownMillis ?: 0L),
-                                    style = MaterialTheme.typography.displayLarge.copy(
-                                        fontSize = 42.sp,
-                                        color = NoorColors.AntiqueGold,
-                                        fontFeatureSettings = "tnum"
-                                    )
-                                )
-                            }
-                            CrescentEmblem(size = 56.dp)
-                        }
+                        )
                     }
+                    // Subtle last-read resume line at bottom-start
+                    val resumeLabel = if (lastRead != null) {
+                        if (isAr) "متابعة: ${lastRead.surahNameAr} · ص ${lastRead.pageNumber}"
+                        else "Resume: ${lastRead.surahNameEn} · Page ${lastRead.pageNumber}"
+                    } else {
+                        if (isAr) "فتح المصحف الشريف · ص ١" else "Open Holy Mushaf · Page 1"
+                    }
+                    Text(
+                        text = "$resumeLabel · ${schedule?.cityDisplayName ?: ""}",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.SoftGold),
+                        modifier = Modifier.align(Alignment.BottomStart)
+                    )
                 }
             }
         }
 
-        // 6-Prayer Horizontal Strip
-        item {
-            val entries = schedule?.entries.orEmpty()
+        // 2. Three Equal Middle Summary Cards: Today | Time Remaining | Current Time
+        val entries = schedule?.entries.orEmpty()
+        val nextPrayer = schedule?.nextPrayer
+        val currentPrayer = remember(entries, nextPrayer) {
+            val nextIdx = entries.indexOfFirst { it.isNext }
+            when {
+                nextIdx > 0 -> entries[nextIdx - 1]
+                entries.isNotEmpty() -> entries.last()
+                else -> null
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.75f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Card 1 (Start/Right in RTL): اليوم (Hijri + Gregorian)
+            TvFocusableCard(
+                onClick = { onNavigate("library") },
+                containerColor = NoorColors.CardEmerald,
+                padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (isAr) "اليوم" else "Today",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+                    )
+                    Text(
+                        text = if (isAr) clock.hijriInfo.formattedAr else clock.hijriInfo.formattedEn,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            color = NoorColors.Ivory,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = clock.gregorianDate,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Card 2 (Center): الوقت المتبقي للقادمة
+            TvFocusableCard(
+                onClick = { onNavigate("prayer_times") },
+                containerColor = NoorColors.CardEmerald,
+                padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .weight(1.15f)
+                    .fillMaxHeight()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (isAr) "الوقت المتبقي للقادمة" else "Time Until Next Prayer",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Mosque,
+                            contentDescription = null,
+                            tint = NoorColors.AntiqueGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = nextPrayer?.let { if (isAr) it.type.nameAr else it.type.nameEn } ?: "--",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                color = NoorColors.SoftGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                    Text(
+                        text = PrayerTimesCalculator.formatCountdown(schedule?.countdownMillis ?: 0L),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            color = NoorColors.Ivory,
+                            fontFeatureSettings = "tnum",
+                            fontSize = 24.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // Card 3 (End/Left in RTL): الوقت الحالي
+            TvFocusableCard(
+                onClick = { onNavigate("prayer_times") },
+                containerColor = NoorColors.CardEmerald,
+                padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (isAr) "الوقت الحالي" else "Current Time",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+                    )
+                    Text(
+                        text = currentPrayer?.let { if (isAr) it.type.nameAr else it.type.nameEn } ?: (schedule?.cityDisplayName ?: ""),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            color = NoorColors.Ivory,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                    Text(
+                        text = clock.digitalClock,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            color = NoorColors.SoftGold,
+                            fontFeatureSettings = "tnum",
+                            fontSize = 24.sp
+                        ),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        // Optional Persistent Mini Audio Bar strictly when reciting/playing
+        PersistentAudioBar(
+            language = language,
+            playback = playback,
+            onTogglePlay = onToggleAudio,
+            onOpenPlayer = { onNavigate("quran_player") }
+        )
+
+        // 3. Bottom Daily Prayer Strip (مواقيت الصلاة لليوم)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.78f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isAr) "مواقيت الصلاة لليوم" else "Today's Prayer Times",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        color = NoorColors.SoftGold,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+                Text(
+                    text = schedule?.cityDisplayName ?: "",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 entries.forEach { entry ->
-                    TvFocusableCard(
+                    val cardBg = if (entry.isNext) NoorColors.ActiveOliveFill else NoorColors.CardEmerald
+                    Surface(
                         onClick = { onNavigate("prayer_times") },
-                        isSelected = entry.isNext,
-                        containerColor = if (entry.isNext) NoorColors.RoyalBlue else NoorColors.DeepNavy,
-                        padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                        modifier = Modifier.weight(1f)
+                        shape = RoundedCornerShape(12.dp),
+                        color = cardBg,
+                        border = BorderStroke(
+                            width = if (entry.isNext) 1.8.dp else 1.dp,
+                            color = if (entry.isNext) NoorColors.AntiqueGold else NoorColors.SubtleHairline
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
+                            Icon(
+                                imageVector = prayerTypeIcon(entry.type),
+                                contentDescription = null,
+                                tint = if (entry.isNext) NoorColors.SoftGold else NoorColors.MutedGold,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
                                 text = if (isAr) entry.type.nameAr else entry.type.nameEn,
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    color = if (entry.isNext) NoorColors.SoftGold else NoorColors.MutedText,
+                                    color = if (entry.isNext) NoorColors.SoftGold else NoorColors.Ivory,
                                     fontWeight = if (entry.isNext) FontWeight.Bold else FontWeight.Medium
                                 ),
                                 maxLines = 1
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = entry.formattedTime,
                                 style = MaterialTheme.typography.titleLarge.copy(
-                                    color = NoorColors.Ivory,
-                                    fontFeatureSettings = "tnum"
+                                    color = if (entry.isNext) NoorColors.SoftGold else NoorColors.Ivory,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                    fontSize = 17.sp
                                 ),
                                 maxLines = 1
                             )
@@ -248,167 +400,14 @@ fun TvHomeScreen(
                 }
             }
         }
-
-        // Persistent Mini Audio Bar if active
-        item {
-            PersistentAudioBar(
-                language = language,
-                playback = playback,
-                onTogglePlay = onToggleAudio,
-                onOpenPlayer = { onNavigate("quran_player") }
-            )
-        }
-
-        // Continue User Activity Strip
-        item {
-            Text(
-                text = if (isAr) "متابعة نشاطك" else "Continue Activity",
-                style = MaterialTheme.typography.titleLarge.copy(color = NoorColors.SoftGold)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
-                    TvFocusableCard(
-                        onClick = onContinueLastRead,
-                        modifier = Modifier.width(260.dp)
-                    ) {
-                        Column {
-                            Text(
-                                text = if (isAr) "متابعة آخر قراءة" else "Continue Reading",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (lastRead != null) {
-                                    if (isAr) "${lastRead.surahNameAr} · ص ${lastRead.pageNumber}" else "${lastRead.surahNameEn} · Page ${lastRead.pageNumber}"
-                                } else {
-                                    if (isAr) "سورة الفاتحة · صفحة ١" else "Al-Faatiha · Page 1"
-                                },
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-                item {
-                    TvFocusableCard(
-                        onClick = { onNavigate("quran_player") },
-                        modifier = Modifier.width(240.dp)
-                    ) {
-                        Column {
-                            Text(
-                                text = if (isAr) "آخر تلاوة صوتية" else "Last Recitation",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isAr) playback.surahNameAr else playback.surahNameEn,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-                item {
-                    TvFocusableCard(
-                        onClick = { onNavigate("library") },
-                        modifier = Modifier.width(220.dp)
-                    ) {
-                        Column {
-                            Text(
-                                text = if (isAr) "المفضلة" else "Favorites",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isAr) "${favorites.size} عنصر محفوظ" else "${favorites.size} Saved Items",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
-                    }
-                }
-                item {
-                    TvFocusableCard(
-                        onClick = { onNavigate("adhkar") },
-                        modifier = Modifier.width(240.dp)
-                    ) {
-                        Column {
-                            Text(
-                                text = if (isAr) "الأذكار اليومية" else "Daily Adhkar",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = if (isAr) "أذكار الصباح والمساء" else "Morning & Evening Adhkar",
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 9-Service Hub Grid
-        item {
-            Text(
-                text = if (isAr) "الخدمات الإسلامية" else "Islamic Services",
-                style = MaterialTheme.typography.titleLarge.copy(color = NoorColors.SoftGold)
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            // Use deterministic 3x3 rows inside LazyColumn for predictable TV D-pad Up/Down navigation
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                homeServiceTiles.chunked(3).forEach { rowTiles ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        rowTiles.forEach { tile ->
-                            TvFocusableCard(
-                                onClick = {
-                                    onFocusKeyChanged(tile.route)
-                                    onNavigate(tile.route)
-                                },
-                                focusRequester = serviceFocusRequesters[tile.route],
-                                onFocused = { onFocusKeyChanged(tile.route) },
-                                modifier = Modifier.weight(1f)
-                            ) { isFocused ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = tile.icon,
-                                        contentDescription = null,
-                                        tint = if (isFocused) NoorColors.SoftGold else NoorColors.AntiqueGold,
-                                        modifier = Modifier.size(30.dp)
-                                    )
-                                    Column {
-                                        Text(
-                                            text = if (isAr) tile.titleAr else tile.titleEn,
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = NoorColors.Ivory
-                                            ),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = if (isAr) tile.subtitleAr else tile.subtitleEn,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-        }
     }
+}
+
+fun prayerTypeIcon(type: PrayerType): ImageVector = when (type) {
+    PrayerType.FAJR -> Icons.Default.NightsStay
+    PrayerType.SUNRISE -> Icons.Default.WbTwilight
+    PrayerType.DHUHR -> Icons.Default.WbSunny
+    PrayerType.ASR -> Icons.Default.LightMode
+    PrayerType.MAGHRIB -> Icons.Default.WbTwilight
+    PrayerType.ISHA -> Icons.Default.Bedtime
 }

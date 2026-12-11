@@ -31,7 +31,19 @@ data class QuranAyahEntity(
     val textUthmani: String,
     val juzNumber: Int,
     val pageNumber: Int,
-    val hizbQuarter: Int
+    val hizbQuarter: Int,
+    val textImlaey: String = "",
+    val lineStart: Int = 1,
+    val lineEnd: Int = 15,
+    val tafsirMuyassar: String = "",
+    val translationEn: String = ""
+)
+
+@Entity(tableName = "QuranSurahProgress")
+data class QuranSurahProgressEntity(
+    @PrimaryKey val surahNumber: Int,
+    val maxAyahRead: Int,
+    val updatedAtMillis: Long
 )
 
 @Entity(tableName = "QuranBookmark")
@@ -64,7 +76,8 @@ data class ReciterEntity(
     val nameEn: String,
     val styleAr: String,
     val styleEn: String,
-    val baseUrl: String
+    val baseUrl: String,
+    val everyAyahFolder: String = ""
 )
 
 @Entity(tableName = "AudioDownload")

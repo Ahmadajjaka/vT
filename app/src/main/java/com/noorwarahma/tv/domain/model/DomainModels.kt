@@ -85,10 +85,17 @@ data class QiblaResult(
     val isTvSensorSupported: Boolean
 )
 
+enum class AyahRepeatMode(val labelAr: String, val labelEn: String) {
+    OFF("بدون تكرار", "Repeat: Off"),
+    SINGLE_AYAH("تكرار الآية", "Repeat Ayah"),
+    RANGE("تكرار المقطع", "Repeat Range")
+}
+
 data class QuranVerificationReport(
     val isValid: Boolean,
     val surahCount: Int,
     val ayahCount: Int,
+    val pageCount: Int = 604,
     val errors: List<String>
 )
 

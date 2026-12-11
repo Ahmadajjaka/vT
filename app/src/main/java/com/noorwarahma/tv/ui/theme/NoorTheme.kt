@@ -6,111 +6,153 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.noorwarahma.tv.R
 import com.noorwarahma.tv.domain.model.AppLanguage
 
+/**
+ * Exact Deep Forest Emerald, Warm Olive-Gold, Antique Gold, and Archival Ivory palette
+ * anchored to the 6-screen reference design.
+ */
 object NoorColors {
-    val MidnightNavy = Color(0xFF071526)
-    val DeepNavy = Color(0xFF0B1C30)
-    val RoyalBlue = Color(0xFF173957)
-    val ElevatedNavy = Color(0xFF102740)
-    val NightPaper = Color(0xFF040B14)
-    val AntiqueGold = Color(0xFFD8B56D)
+    // Primary Reference Emerald Surfaces
+    val EmeraldCanvas = Color(0xFF051611)
+    val DeepEmerald = Color(0xFF071E17)
+    val SidebarSurface = Color(0xFF04130F)
+    val CardEmerald = Color(0xFF0B271F)
+    val ElevatedEmerald = Color(0xFF12362B)
+    val ActiveOliveFill = Color(0xFF393E26)
+
+    // Warm Bronze-Gold Gradients & Antique Gold Accents
+    val BronzeGoldStart = Color(0xFF8E6C32)
+    val BronzeGoldEnd = Color(0xFF443318)
+    val AntiqueGold = Color(0xFFD4AF63)
     val SoftGold = Color(0xFFE9D39D)
-    val Ivory = Color(0xFFF6F0E4)
-    val MutedText = Color(0xFFB8C4D2)
-    val HairlineBorder = Color(0x33D8B56D)
-    val SubtleHairline = Color(0x26B8C4D2)
-    val EmeraldVerified = Color(0xFF5FB88A)
+    val MutedGold = Color(0xFFA28A55)
+
+    // Archival Ivory Parchment (Adhkar card & optional Mushaf Ivory mode)
+    val IvoryPaper = Color(0xFFEFE6D2)
+    val IvoryPaperBorder = Color(0xFFCBB891)
+    val IvoryParchmentInk = Color(0xFF1C1917)
+    val MushafManuscriptBg = Color(0xFF061913)
+
+    // Typography & Hairline Borders
+    val Ivory = Color(0xFFF5F1E6)
+    val MutedText = Color(0xFF93ACA0)
+    val HairlineBorder = Color(0x45D4AF63)
+    val SubtleHairline = Color(0x332B594A)
+    val EmeraldVerified = Color(0xFF63C292)
     val WarmAlert = Color(0xFFE49D62)
+
+    // Backward-compatible semantic aliases mapping cleanly to the Emerald-Gold tokens
+    val MidnightNavy = EmeraldCanvas
+    val DeepNavy = CardEmerald
+    val RoyalBlue = ActiveOliveFill
+    val ElevatedNavy = ElevatedEmerald
+    val NightPaper = MushafManuscriptBg
+
+    val BronzeHighlightBrush: Brush
+        get() = Brush.horizontalGradient(listOf(BronzeGoldStart, BronzeGoldEnd))
+}
+
+/**
+ * Strictly isolated Quranic font family used exclusively for Mushaf Quran verses,
+ * Surah ornaments, and Basmalah (never for buttons, menus, or general UI).
+ */
+val KfgqpcUthmaniFontFamily: FontFamily by lazy {
+    FontFamily(Font(R.font.kfgqpc_uthmanic_hafs, FontWeight.Normal))
 }
 
 object TvSpacing {
-    val SafeAreaHorizontal = 44.dp
-    val SafeAreaVertical = 24.dp
-    val CardRadius = RoundedCornerShape(16.dp)
-    val ButtonRadius = RoundedCornerShape(12.dp)
-    val FocusBorderWidth = 3.dp
+    val SidebarWidth = 186.dp
+    val SafeAreaHorizontal = 26.dp
+    val SafeAreaVertical = 20.dp
+    val CardRadius = RoundedCornerShape(14.dp)
+    val ButtonRadius = RoundedCornerShape(10.dp)
+    val PillRadius = RoundedCornerShape(24.dp)
+    val FocusBorderWidth = 2.5.dp
 }
 
-private val NoorDarkColorScheme = darkColorScheme(
+private val NoorEmeraldColorScheme = darkColorScheme(
     primary = NoorColors.AntiqueGold,
-    onPrimary = NoorColors.MidnightNavy,
+    onPrimary = NoorColors.EmeraldCanvas,
     secondary = NoorColors.SoftGold,
-    onSecondary = NoorColors.MidnightNavy,
-    tertiary = NoorColors.RoyalBlue,
-    background = NoorColors.MidnightNavy,
+    onSecondary = NoorColors.EmeraldCanvas,
+    tertiary = NoorColors.ElevatedEmerald,
+    background = NoorColors.EmeraldCanvas,
     onBackground = NoorColors.Ivory,
-    surface = NoorColors.DeepNavy,
+    surface = NoorColors.CardEmerald,
     onSurface = NoorColors.Ivory,
-    surfaceVariant = NoorColors.RoyalBlue,
+    surfaceVariant = NoorColors.ElevatedEmerald,
     onSurfaceVariant = NoorColors.MutedText,
-    outline = NoorColors.HairlineBorder
+    outline = NoorColors.SubtleHairline
 )
 
 val NoorTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 42.sp,
-        lineHeight = 50.sp,
+        fontSize = 40.sp,
+        lineHeight = 48.sp,
         color = NoorColors.Ivory,
         fontFeatureSettings = "tnum"
     ),
     headlineLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 30.sp,
-        lineHeight = 38.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
         color = NoorColors.Ivory
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
+        fontSize = 22.sp,
+        lineHeight = 30.sp,
         color = NoorColors.Ivory
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
+        fontSize = 18.sp,
+        lineHeight = 26.sp,
         color = NoorColors.Ivory
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 25.sp,
+        fontSize = 16.sp,
+        lineHeight = 23.sp,
         color = NoorColors.Ivory
     ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 17.sp,
-        lineHeight = 26.sp,
+        fontSize = 15.sp,
+        lineHeight = 24.sp,
         color = NoorColors.Ivory
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
         color = NoorColors.MutedText
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
         color = NoorColors.SoftGold
     )
 )
@@ -123,7 +165,7 @@ fun NoorWaRahmaTvTheme(
     val direction = if (language == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         MaterialTheme(
-            colorScheme = NoorDarkColorScheme,
+            colorScheme = NoorEmeraldColorScheme,
             typography = NoorTypography,
             content = content
         )

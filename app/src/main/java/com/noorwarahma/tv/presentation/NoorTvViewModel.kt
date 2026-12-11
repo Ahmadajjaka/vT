@@ -58,6 +58,9 @@ class NoorTvViewModel(application: Application) : AndroidViewModel(application) 
 
     val surahs: StateFlow<List<QuranSurahEntity>> = repository.observeSurahs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val surahProgress: StateFlow<Map<Int, QuranSurahProgressEntity>> = repository.observeSurahProgress()
+        .map { list -> list.associateBy { it.surahNumber } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
     val bookmarks: StateFlow<List<QuranBookmarkEntity>> = repository.observeBookmarks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val lastRead: StateFlow<QuranLastReadEntity?> = repository.observeLastRead()
@@ -374,6 +377,43 @@ class NoorTvViewModel(application: Application) : AndroidViewModel(application) 
 
     fun playSurah(surah: QuranSurahEntity, reciter: ReciterEntity) {
         audioController.playSurah(surah, reciter)
+    }
+
+    fun playSingleAyah(ayah: QuranAyahEntity, surah: QuranSurahEntity, reciter: ReciterEntity) {
+        audioController.playSingleAyah(ayah, surah, reciter)
+    }
+
+    fun playFromAyah(ayah: QuranAyahEntity, surah: QuranSurahEntity, reciter: ReciterEntity) {
+        audioController.playFromAyah(ayah, surah, reciter)
+    }
+
+    fun showStatus(messageAr: String, messageEn: String) {
+        _statusMessage.value = if (language.value == AppLanguage.ARABIC) messageAr else messageEn
+    }
+
+    suspend fun searchQuranAyahs(query: String): List<QuranAyahEntity> {
+        val norm = OfflineIslamicAssistant.normalizeArabic(query).trim()
+        if (norm.length < 2) return emptyList()
+        return repository.searchAyahsByImlaey(norm)
+    }
+
+    fun computeScheduleForDayOffset(dayOffset: Int): List<PrayerTimeEntry> {
+        val s = prayerSettings.value ?: return emptyList()
+        val tz = TimeZone.getTimeZone(s.timeZoneId)
+        val cal = Calendar.getInstance(tz).apply { add(Calendar.DAY_OF_YEAR, dayOffset) }
+        val method = CalculationMethod.entries.firstOrNull { it.id == s.calculationMethod } ?: CalculationMethod.UMM_AL_QURA
+        val madhhab = AsrMadhhab.entries.firstOrNull { it.id == s.asrMadhhab } ?: AsrMadhhab.SHAFI
+        val offsets = PrayerOffsets(
+            s.fajrOffsetMin, s.sunriseOffsetMin, s.dhuhrOffsetMin,
+            s.asrOffsetMin, s.maghribOffsetMin, s.ishaOffsetMin
+        )
+        return PrayerTimesCalculator.calculateForDate(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH),
+            s.latitude, s.longitude, s.timeZoneId,
+            method, madhhab, offsets, s.dstOffsetMinutes, s.use24HourFormat
+        )
     }
 
     fun downloadSurah(surahNumber: Int, reciter: ReciterEntity) {

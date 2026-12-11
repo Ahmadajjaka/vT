@@ -3,15 +3,16 @@ package com.noorwarahma.tv.ui
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.noorwarahma.tv.data.local.entity.DhikrEntity
-import com.noorwarahma.tv.data.local.entity.QuranSurahEntity
+import com.noorwarahma.tv.data.local.entity.*
 import com.noorwarahma.tv.domain.model.*
 import com.noorwarahma.tv.media.QuranPlaybackState
 import com.noorwarahma.tv.prayer.HijriDateConverter
 import com.noorwarahma.tv.prayer.QiblaCalculator
 import com.noorwarahma.tv.presentation.TvClockState
+import com.noorwarahma.tv.ui.components.TvSidebarScaffold
 import com.noorwarahma.tv.ui.screens.*
 import com.noorwarahma.tv.ui.theme.NoorWaRahmaTvTheme
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -28,8 +29,9 @@ class TvScreensAndRemoteNavigationTest {
     )
 
     @Test
-    fun homeScreen_rendersServices_andSupportsDpadNavigation() {
-        var navigatedRoute = ""
+    fun homeScreenAndSidebar_renderReferenceLayout_andHandleDpadCenter() {
+        var continuedLastRead = false
+        var sidebarClicked = ""
         val schedule = DailyPrayerSchedule(
             cityDisplayName = "مكة المكرمة",
             methodDisplayName = "أم القرى",
@@ -43,33 +45,46 @@ class TvScreensAndRemoteNavigationTest {
 
         composeRule.setContent {
             NoorWaRahmaTvTheme(AppLanguage.ARABIC) {
-                TvHomeScreen(
+                TvSidebarScaffold(
                     language = AppLanguage.ARABIC,
-                    clock = sampleClock,
-                    schedule = schedule,
-                    lastRead = null,
-                    favorites = emptyList(),
-                    playback = QuranPlaybackState(),
-                    isOnline = true,
-                    lastFocusedKey = "hero_next_prayer",
-                    onFocusKeyChanged = {},
-                    onNavigate = { navigatedRoute = it },
-                    onContinueLastRead = {},
-                    onToggleAudio = {}
-                )
+                    currentRoute = "home",
+                    onNavigateSidebar = { sidebarClicked = it }
+                ) {
+                    TvHomeScreen(
+                        language = AppLanguage.ARABIC,
+                        clock = sampleClock,
+                        schedule = schedule,
+                        lastRead = null,
+                        favorites = emptyList(),
+                        playback = QuranPlaybackState(),
+                        isOnline = true,
+                        lastFocusedKey = "hero_next_prayer",
+                        onFocusKeyChanged = {},
+                        onNavigate = {},
+                        onContinueLastRead = { continuedLastRead = true },
+                        onToggleAudio = {}
+                    )
+                }
             }
         }
 
+        composeRule.onNodeWithText("الرئيسية").assertExists()
+        composeRule.onNodeWithText("مواقيت الصلاة").assertExists()
         composeRule.onNodeWithText("القرآن الكريم").assertExists()
-        composeRule.onNodeWithText("السبحة الإلكترونية").assertExists()
+        composeRule.onNodeWithText("القبلة").assertExists()
+        composeRule.onNodeWithText("الأذكار").assertExists()
         composeRule.onNodeWithText("الإعدادات").assertExists()
+        composeRule.onNodeWithText("مواقيت الصلاة لليوم").assertExists()
 
-        // Navigate via D-pad Center on the focused Hero card
+        // Clicking OK / DirectionCenter on the auto-focused hero banner resumes Mushaf reading
         composeRule.onRoot().performKeyInput {
             keyDown(Key.DirectionCenter)
             keyUp(Key.DirectionCenter)
         }
-        assertTrue(navigatedRoute == "prayer_times")
+        assertTrue(continuedLastRead)
+
+        composeRule.onNodeWithText("مواقيت الصلاة").performClick()
+        assertTrue(sidebarClicked == "prayer_times")
     }
 
     @Test
@@ -101,13 +116,8 @@ class TvScreensAndRemoteNavigationTest {
     }
 
     @Test
-    fun qiblaAndAdhkarAndQuranAndSettingsScreens_renderAllControls() {
-        val surahs = listOf(
-            QuranSurahEntity(1, "سُورَةُ ٱلْفَاتِحَةِ", "Al-Faatiha", "The Opening", "Meccan", 7, 1, 1)
-        )
-        val adhkar = listOf(
-            DhikrEntity("m1", "MORNING", "آية الكرسي", "Ayat al-Kursi", "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ", "البقرة ٢٥٥", "Baqarah 255", "حفظ", "Protection", 1)
-        )
+    fun qiblaAndAdhkarAndMushafScreens_renderReferenceControls() {
+        val sampleQibla = QiblaCalculator.calculate(51.5072, -0.1276, false)
 
         composeRule.setContent {
             NoorWaRahmaTvTheme(AppLanguage.ENGLISH) {
@@ -116,13 +126,79 @@ class TvScreensAndRemoteNavigationTest {
                     clock = sampleClock,
                     cityName = "London",
                     isOnline = false,
-                    qibla = QiblaCalculator.calculate(51.5072, -0.1276, false),
+                    qibla = sampleQibla,
                     onOpenSettings = {},
                     onBack = {}
                 )
             }
         }
-        composeRule.onNodeWithText("Computed Qibla Bearing").assertExists()
-        assertTrue(surahs.isNotEmpty() && adhkar.isNotEmpty())
+        composeRule.onNodeWithText("Qibla Direction").assertExists()
+        composeRule.onNodeWithText("Distance to Kaaba").assertExists()
+    }
+
+    @Test
+    fun mushafHubAndReader_renderSurahProgressAndSelectAyahToggle() {
+        val surahs = listOf(
+            QuranSurahEntity(1, "سُورَةُ ٱلْفَاتِحَةِ", "Al-Faatiha", "The Opening", "Meccan", 7, 1, 1)
+        )
+        val ayahs = listOf(
+            QuranAyahEntity(
+                globalAyahNumber = 1,
+                surahNumber = 1,
+                ayahNumberInSurah = 1,
+                textUthmani = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ\u00A0١",
+                juzNumber = 1,
+                pageNumber = 1,
+                hizbQuarter = 1,
+                textImlaey = "بسم الله الرحمن الرحيم",
+                tafsirMuyassar = "تفسير البسملة",
+                translationEn = "In the name of Allah"
+            )
+        )
+        val reciters = listOf(
+            ReciterEntity("dosari", "ياسر الدوسري", "Yasser Al-Dosari", "تلاوة الحرم المكي — حفص", "Makkah Haram", "https://server11.mp3quran.net/yasser/", "Yasser_Ad-Dussary_128kbps"),
+            ReciterEntity("alafasy", "مشاري العفاسي", "Mishary Rashid Alafasy", "مرتل", "Murattal", "https://server8.mp3quran.net/afs/", "Alafasy_128kbps")
+        )
+        var pickedReciterId = ""
+
+        composeRule.setContent {
+            NoorWaRahmaTvTheme(AppLanguage.ARABIC) {
+                QuranReaderScreen(
+                    language = AppLanguage.ARABIC,
+                    surahs = surahs,
+                    reciters = reciters,
+                    favorites = emptyList(),
+                    playback = QuranPlaybackState(),
+                    initialSurahNumber = 1,
+                    initialPageNumber = 1,
+                    fontSizeSp = 30f,
+                    nightMode = false,
+                    observeSurahAyahs = { flowOf(ayahs) },
+                    observePageAyahs = { flowOf(ayahs) },
+                    onSaveLastRead = { _, _, _ -> },
+                    onAddBookmark = { _, _, _ -> },
+                    onToggleAyahFavorite = { _, _, _ -> },
+                    onChangeFontSize = {},
+                    onToggleNightMode = {},
+                    onPlayCurrentSurah = {},
+                    onPlaySingleAyah = { _, _, r -> pickedReciterId = r.id },
+                    onPlayFromAyah = { _, _, _ -> },
+                    onTogglePlayPause = {},
+                    onNextAudio = {},
+                    onPrevAudio = {},
+                    onSetPlaybackSpeed = {},
+                    onSetRepeatMode = { _, _, _ -> },
+                    onStatusToast = { _, _ -> },
+                    onBack = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("تحديد آية").assertExists()
+        composeRule.onNodeWithText("تلاوات").performClick()
+        composeRule.onNodeWithText("تلاوات الآية — اختر اسم القارئ:").assertExists()
+        composeRule.onNodeWithText("ياسر الدوسري").performClick()
+        assertTrue(pickedReciterId == "dosari")
+        composeRule.onNodeWithText("التفسير الميسر (دون إنترنت)").assertExists()
     }
 }

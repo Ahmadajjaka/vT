@@ -46,6 +46,7 @@ class NoorRepository(
     fun observeSurahs(): Flow<List<QuranSurahEntity>> = quranDao.observeSurahs()
     fun observeAyahsBySurah(surahNumber: Int): Flow<List<QuranAyahEntity>> = quranDao.observeAyahsBySurah(surahNumber)
     fun observeAyahsByPage(pageNumber: Int): Flow<List<QuranAyahEntity>> = quranDao.observeAyahsByPage(pageNumber)
+    fun observeSurahProgress(): Flow<List<QuranSurahProgressEntity>> = quranDao.observeSurahProgress()
     fun observeBookmarks(): Flow<List<QuranBookmarkEntity>> = quranDao.observeBookmarks()
     fun observeLastRead(): Flow<QuranLastReadEntity?> = quranDao.observeLastRead()
     fun observeReciters(): Flow<List<ReciterEntity>> = audioDao.observeReciters()
@@ -125,7 +126,9 @@ class NoorRepository(
             )
         }
 
-        if (quranDao.getSurahCount() < QuranIntegrityValidator.EXPECTED_SURAH_COUNT) {
+        val needsSeed = quranDao.getSurahCount() < QuranIntegrityValidator.EXPECTED_SURAH_COUNT ||
+            quranDao.getSampleAyah()?.tafsirMuyassar.isNullOrBlank()
+        if (needsSeed) {
             seedQuranFromAssets()
         } else {
             verificationReport = QuranIntegrityValidator.validate(
@@ -230,7 +233,8 @@ class NoorRepository(
                 nameEn = obj.getString("nameEn"),
                 styleAr = obj.getString("styleAr"),
                 styleEn = obj.getString("styleEn"),
-                baseUrl = obj.getString("baseUrl")
+                baseUrl = obj.getString("baseUrl"),
+                everyAyahFolder = obj.optString("everyAyahFolder", "")
             )
         }
         audioDao.insertReciters(recEntities)
@@ -264,7 +268,12 @@ class NoorRepository(
                     textUthmani = a.getString("t"),
                     juzNumber = juz,
                     pageNumber = page,
-                    hizbQuarter = a.getInt("hq")
+                    hizbQuarter = a.getInt("hq"),
+                    textImlaey = a.optString("im", ""),
+                    lineStart = a.optInt("ls", 1),
+                    lineEnd = a.optInt("le", 15),
+                    tafsirMuyassar = a.optString("tm", ""),
+                    translationEn = a.optString("te", "")
                 )
             }
             surahs += QuranSurahEntity(
@@ -286,12 +295,15 @@ class NoorRepository(
 
     suspend fun getAllSurahsSync() = quranDao.getAllSurahsSync()
     suspend fun getAllAyahsSync() = quranDao.getAllAyahsSync()
+    suspend fun getAyahsInGlobalRange(startGlobal: Int, endGlobal: Int) = quranDao.getAyahsInGlobalRange(startGlobal, endGlobal)
+    suspend fun searchAyahsByImlaey(query: String) = quranDao.searchAyahsByImlaey(query)
     suspend fun getAllAdhkarSync() = adhkarDuaDao.getAllAdhkarSync()
     suspend fun getAllDuasSync() = adhkarDuaDao.getAllDuasSync()
     suspend fun getFirstAyahOfJuz(juz: Int) = quranDao.getFirstAyahOfJuz(juz)
     suspend fun getFirstAyahOfHizb(hizbQuarter: Int) = quranDao.getFirstAyahOfHizb(hizbQuarter)
 
     suspend fun saveLastRead(surah: QuranSurahEntity, ayahNumber: Int, pageNumber: Int) {
+        val now = System.currentTimeMillis()
         quranDao.upsertLastRead(
             QuranLastReadEntity(
                 surahNumber = surah.surahNumber,
@@ -299,7 +311,16 @@ class NoorRepository(
                 pageNumber = pageNumber,
                 surahNameAr = surah.nameAr,
                 surahNameEn = surah.nameEn,
-                updatedAtMillis = System.currentTimeMillis()
+                updatedAtMillis = now
+            )
+        )
+        val existing = quranDao.getSurahProgressSync(surah.surahNumber)
+        val maxAyah = maxOf(existing?.maxAyahRead ?: 0, ayahNumber.coerceIn(1, surah.ayahCount))
+        quranDao.upsertSurahProgress(
+            QuranSurahProgressEntity(
+                surahNumber = surah.surahNumber,
+                maxAyahRead = maxAyah,
+                updatedAtMillis = now
             )
         )
     }
@@ -372,6 +393,31 @@ class NoorRepository(
     fun buildSurahStreamUrl(reciter: ReciterEntity, surahNumber: Int): String {
         val padded = surahNumber.toString().padStart(3, '0')
         return "${reciter.baseUrl}$padded.mp3"
+    }
+
+    fun buildAyahStreamUrl(reciter: ReciterEntity, surahNumber: Int, ayahNumberInSurah: Int): String {
+        val folder = reciter.everyAyahFolder.ifBlank {
+            when (reciter.id) {
+                "husary" -> "Husary_128kbps"
+                "basit" -> "Abdul_Basit_Murattal_192kbps"
+                "minshawi" -> "Minshawy_Murattal_128kbps"
+                "maher" -> "MaherAlMuaiqly128kbps"
+                else -> "Alafasy_128kbps"
+            }
+        }
+        val sss = surahNumber.toString().padStart(3, '0')
+        val aaa = ayahNumberInSurah.toString().padStart(3, '0')
+        return "https://everyayah.com/data/$folder/$sss$aaa.mp3"
+    }
+
+    suspend fun getPlayableAyahAudioUri(reciter: ReciterEntity, surahNumber: Int, ayahNumberInSurah: Int): Pair<String, Boolean> = withContext(Dispatchers.IO) {
+        val sss = surahNumber.toString().padStart(3, '0')
+        val aaa = ayahNumberInSurah.toString().padStart(3, '0')
+        val cached = File(context.filesDir, "quran_ayahs/${reciter.id}/$sss$aaa.mp3")
+        if (cached.exists() && cached.length() > 1024L) {
+            return@withContext cached.absolutePath to true
+        }
+        return@withContext buildAyahStreamUrl(reciter, surahNumber, ayahNumberInSurah) to false
     }
 
     suspend fun getPlayableAudioUri(reciter: ReciterEntity, surahNumber: Int): Pair<String, Boolean> = withContext(Dispatchers.IO) {

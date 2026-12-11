@@ -1,11 +1,13 @@
 package com.noorwarahma.tv.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -18,13 +20,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.noorwarahma.tv.data.local.entity.*
 import com.noorwarahma.tv.domain.model.*
 import com.noorwarahma.tv.media.QuranPlaybackState
+import com.noorwarahma.tv.prayer.HijriDateConverter
 import com.noorwarahma.tv.prayer.PrayerTimesCalculator
 import com.noorwarahma.tv.presentation.TvClockState
 import com.noorwarahma.tv.ui.components.TvFocusableButton
@@ -33,8 +40,9 @@ import com.noorwarahma.tv.ui.components.TvTopBar
 import com.noorwarahma.tv.ui.theme.NoorColors
 import com.noorwarahma.tv.ui.theme.TvSpacing
 import java.text.SimpleDateFormat
-import java.util.Date
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun QuranPlayerScreen(
@@ -91,11 +99,11 @@ fun QuranPlayerScreen(
             Surface(
                 modifier = Modifier.weight(1.1f).fillMaxHeight(),
                 shape = TvSpacing.CardRadius,
-                color = NoorColors.DeepNavy,
+                color = NoorColors.CardEmerald,
                 border = BorderStroke(1.dp, NoorColors.HairlineBorder)
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(22.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -130,7 +138,7 @@ fun QuranPlayerScreen(
                         LinearProgressIndicator(
                             progress = { progress },
                             color = NoorColors.AntiqueGold,
-                            trackColor = NoorColors.RoyalBlue,
+                            trackColor = NoorColors.ActiveOliveFill,
                             modifier = Modifier.fillMaxWidth().height(8.dp)
                         )
                         Row(
@@ -177,6 +185,7 @@ fun QuranPlayerScreen(
                                 TvFocusableButton(
                                     text = "-",
                                     icon = Icons.AutoMirrored.Filled.VolumeDown,
+                                    compact = true,
                                     onClick = { onVolumeChange(playback.volume - 0.1f) }
                                 )
                                 Text(
@@ -186,6 +195,7 @@ fun QuranPlayerScreen(
                                 TvFocusableButton(
                                     text = "+",
                                     icon = Icons.AutoMirrored.Filled.VolumeUp,
+                                    compact = true,
                                     onClick = { onVolumeChange(playback.volume + 0.1f) }
                                 )
                             }
@@ -197,12 +207,14 @@ fun QuranPlayerScreen(
                                     TvFocusableButton(
                                         text = if (isAr) "حذف التنزيل" else "Delete Offline",
                                         icon = Icons.Default.Delete,
+                                        compact = true,
                                         onClick = { onDeleteDownload(dlKey) }
                                     )
                                 } else {
                                     TvFocusableButton(
                                         text = if (dl?.status == "DOWNLOADING") (if (isAr) "جارٍ التنزيل..." else "Downloading...") else (if (isAr) "تنزيل السورة" else "Download Surah"),
                                         icon = Icons.Default.Download,
+                                        compact = true,
                                         onClick = { onDownloadSurah(playback.surahNumber, activeReciter) }
                                     )
                                 }
@@ -212,7 +224,7 @@ fun QuranPlayerScreen(
                 }
             }
 
-            // Middle Panel: Reciters + Offline Downloads
+            // Middle Panel: Reciters
             Column(
                 modifier = Modifier.weight(0.9f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -295,6 +307,12 @@ fun QuranPlayerScreen(
     }
 }
 
+/**
+ * Panel 2 of the Reference Collage: مواقيت الصلاة — الجدول الأسبوعي
+ * Features: 7-day interactive weekly strip, 2-card Selected Day + Next Prayer banner,
+ * 6 daily prayer rows with status (مكتمل / قادم) & bronze-gold highlight,
+ * plus clean on-demand Adhan/Reminders/Muezzin/City/Method Settings overlay.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PrayerTimesScreen(
@@ -307,6 +325,7 @@ fun PrayerTimesScreen(
     appSettings: AppSettingsEntity?,
     cities: List<CityLocation>,
     previewingMuezzinId: String?,
+    onComputeScheduleForDay: (Int) -> List<PrayerTimeEntry>,
     onSelectCity: (CityLocation) -> Unit,
     onTryGps: () -> Unit,
     onSelectMethod: (CalculationMethod) -> Unit,
@@ -322,177 +341,301 @@ fun PrayerTimesScreen(
     onBack: () -> Unit
 ) {
     val isAr = language == AppLanguage.ARABIC
+    var selectedDayOffset by remember { mutableIntStateOf(0) }
+    var showAdhanSettingsModal by remember { mutableStateOf(false) }
     val notifMap = remember(notifications) { notifications.associateBy { it.prayerKey } }
-    val firstFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+    val firstDayFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { firstDayFocus.requestFocus() } }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = TvSpacing.SafeAreaVertical),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        TvTopBar(
-            language = language,
-            digitalClock = clock.digitalClock,
-            gregorianDate = clock.gregorianDate,
-            hijriDate = if (isAr) clock.hijriInfo.formattedAr else clock.hijriInfo.formattedEn,
-            cityName = schedule?.cityDisplayName ?: "",
-            isOnline = isOnline,
-            onOpenSettings = onOpenSettings,
-            onBack = onBack,
-            backFocusRequester = firstFocus
-        )
+    val tz = TimeZone.getTimeZone(settings?.timeZoneId ?: TimeZone.getDefault().id)
+    val locale = if (isAr) Locale("ar") else Locale.ENGLISH
 
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+    val weekDays = remember(settings, clock.gregorianDate, language) {
+        (0..6).map { offset ->
+            val cal = Calendar.getInstance(tz).apply { add(Calendar.DAY_OF_YEAR, offset) }
+            val dayName = SimpleDateFormat("EEEE", locale).apply { timeZone = tz }.format(cal.time)
+            val dayNum = cal.get(Calendar.DAY_OF_MONTH).toString()
+            val gregorianFull = SimpleDateFormat("d MMM yyyy", locale).apply { timeZone = tz }.format(cal.time)
+            val hijri = HijriDateConverter.fromGregorian(
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH) + 1,
+                cal.get(Calendar.DAY_OF_MONTH)
+            )
+            QuadDayMeta(offset, dayName, dayNum, hijri, gregorianFull)
+        }
+    }
+
+    val selectedDayMeta = weekDays.getOrNull(selectedDayOffset) ?: weekDays.first()
+    val displayedEntries = remember(selectedDayOffset, schedule, settings) {
+        if (selectedDayOffset == 0 && schedule != null) schedule.entries
+        else onComputeScheduleForDay(selectedDayOffset)
+    }
+    val nextPrayerEntry = schedule?.nextPrayer
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = TvSpacing.SafeAreaHorizontal, vertical = TvSpacing.SafeAreaVertical),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Source + Last Updated + Next Countdown
-            item {
-                Surface(
-                    shape = TvSpacing.CardRadius,
-                    color = NoorColors.DeepNavy,
-                    border = BorderStroke(1.dp, NoorColors.HairlineBorder)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+            // Centered Screen Header
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = if (isAr) "مواقيت الصلاة" else "Prayer Times",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        color = NoorColors.SoftGold,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+                Text(
+                    text = if (isAr) "الجدول الأسبوعي" else "Weekly Schedule",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+                )
+            }
+
+            // 7-Day Horizontal Selector Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                weekDays.forEach { d ->
+                    val isSel = d.offset == selectedDayOffset
+                    Surface(
+                        onClick = { selectedDayOffset = d.offset },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSel) NoorColors.ActiveOliveFill else NoorColors.CardEmerald,
+                        border = BorderStroke(
+                            width = if (isSel) 1.6.dp else 1.dp,
+                            color = if (isSel) NoorColors.AntiqueGold else NoorColors.SubtleHairline
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(if (d.offset == 0) Modifier else Modifier)
                     ) {
-                        Column {
-                            val updatedText = SimpleDateFormat("HH:mm:ss", Locale.US)
-                                .format(Date(schedule?.lastCalculatedMillis ?: System.currentTimeMillis()))
+                        Column(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Text(
-                                text = "${schedule?.cityDisplayName ?: ""} · ${schedule?.methodDisplayName ?: ""}",
-                                style = MaterialTheme.typography.titleLarge.copy(color = NoorColors.SoftGold)
+                                text = d.dayName,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = if (isSel) NoorColors.SoftGold else NoorColors.MutedText,
+                                    fontSize = 12.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (isAr) "محسوب فلكياً محلياً · آخر تحديث $updatedText" else "Astronomical local calculation · Last updated $updatedText",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = PrayerTimesCalculator.formatCountdown(schedule?.countdownMillis ?: 0L),
-                                style = MaterialTheme.typography.headlineLarge.copy(
-                                    color = NoorColors.AntiqueGold,
+                                text = d.dayNumber,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    color = if (isSel) NoorColors.Ivory else NoorColors.SoftGold,
+                                    fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum"
                                 )
                             )
-                            TvFocusableButton(
-                                text = if (isAr) "معاينة شاشة الأذان" else "Test Adhan Screen",
-                                icon = Icons.Default.NotificationsActive,
-                                isPrimary = true,
-                                onClick = { onTestFullScreenAdhan(schedule?.nextPrayer?.type ?: PrayerType.MAGHRIB) }
-                            )
                         }
                     }
                 }
             }
 
-            // Per-prayer time + offset + Adhan + 10m + 5m controls
-            items(schedule?.entries.orEmpty(), key = { it.type.key }) { entry ->
-                val cfg = notifMap[entry.type.key] ?: PrayerNotificationEntity(entry.type.key, true, true, false)
-                val offsetMin = when (entry.type) {
-                    PrayerType.FAJR -> settings?.fajrOffsetMin ?: 0
-                    PrayerType.SUNRISE -> settings?.sunriseOffsetMin ?: 0
-                    PrayerType.DHUHR -> settings?.dhuhrOffsetMin ?: 0
-                    PrayerType.ASR -> settings?.asrOffsetMin ?: 0
-                    PrayerType.MAGHRIB -> settings?.maghribOffsetMin ?: 0
-                    PrayerType.ISHA -> settings?.ishaOffsetMin ?: 0
-                }
-
+            // 2-Card Summary Row: Selected Day + Next Prayer Bronze-Gold Card
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Selected Day Card
                 Surface(
-                    shape = TvSpacing.ButtonRadius,
-                    color = if (entry.isNext) NoorColors.RoyalBlue else NoorColors.DeepNavy,
-                    border = BorderStroke(1.dp, if (entry.isNext) NoorColors.AntiqueGold else NoorColors.SubtleHairline)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(84.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = NoorColors.CardEmerald,
+                    border = BorderStroke(1.dp, NoorColors.SubtleHairline)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.width(190.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                text = if (isAr) entry.type.nameAr else entry.type.nameEn,
-                                style = MaterialTheme.typography.titleLarge.copy(color = NoorColors.SoftGold)
+                                text = selectedDayMeta.dayName,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    color = NoorColors.Ivory,
+                                    fontWeight = FontWeight.Bold
+                                )
                             )
                             Text(
-                                text = entry.formattedTime,
-                                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
+                                text = if (isAr) selectedDayMeta.hijri.formattedAr else selectedDayMeta.hijri.formattedEn,
+                                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
+                            )
+                            Text(
+                                text = selectedDayMeta.gregorianDate,
+                                style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText)
                             )
                         }
+                        Icon(
+                            imageVector = Icons.Default.Mosque,
+                            contentDescription = null,
+                            tint = NoorColors.MutedGold.copy(alpha = 0.28f),
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
+                }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TvFocusableButton(text = "-1m", onClick = { onAdjustOffset(entry.type, -1) })
-                            Text(
-                                text = "${if (offsetMin >= 0) "+" else ""}${offsetMin}m",
-                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
-                            )
-                            TvFocusableButton(text = "+1m", onClick = { onAdjustOffset(entry.type, 1) })
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TvFocusableButton(
-                                text = if (isAr) {
-                                    if (cfg.adhanEnabled) "الأذان: مفعل" else "الأذان: متوقف"
-                                } else {
-                                    if (cfg.adhanEnabled) "Adhan: On" else "Adhan: Off"
-                                },
-                                isSelected = cfg.adhanEnabled,
-                                onClick = { onUpdateNotification(cfg.copy(adhanEnabled = !cfg.adhanEnabled)) }
-                            )
-                            TvFocusableButton(
-                                text = if (isAr) "قبل ١٠ د" else "-10m Alert",
-                                isSelected = cfg.remind10MinBefore,
-                                onClick = { onUpdateNotification(cfg.copy(remind10MinBefore = !cfg.remind10MinBefore)) }
-                            )
-                            TvFocusableButton(
-                                text = if (isAr) "قبل ٥ د" else "-5m Alert",
-                                isSelected = cfg.remind5MinBefore,
-                                onClick = { onUpdateNotification(cfg.copy(remind5MinBefore = !cfg.remind5MinBefore)) }
+                // Next Prayer Bronze-Gold Gradient Card
+                Surface(
+                    onClick = { showAdhanSettingsModal = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(84.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Transparent,
+                    border = BorderStroke(1.2.dp, NoorColors.AntiqueGold)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(NoorColors.BronzeHighlightBrush)
+                            .padding(horizontal = 20.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isAr) "الصلاة القادمة" else "Next Prayer",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = NoorColors.SoftGold,
+                                        fontSize = 12.sp
+                                    )
+                                )
+                                Text(
+                                    text = nextPrayerEntry?.let { if (isAr) it.type.nameAr else it.type.nameEn } ?: "--",
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        color = NoorColors.Ivory,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                                Text(
+                                    text = nextPrayerEntry?.formattedTime ?: "--:--",
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        color = NoorColors.Ivory,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.Mosque,
+                                contentDescription = null,
+                                tint = NoorColors.SoftGold,
+                                modifier = Modifier.size(34.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Muezzin Library & Preview
-            item {
-                Text(
-                    text = if (isAr) "مكتبة المؤذنين والمعاينة الصوتية" else "Muezzin Library & Preview",
-                    style = MaterialTheme.typography.titleLarge.copy(color = NoorColors.SoftGold)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MuezzinPreset.entries.forEach { preset ->
-                        val selected = appSettings?.selectedMuezzinId == preset.id
-                        val previewing = previewingMuezzinId == preset.id
-                        TvFocusableCard(
-                            onClick = { onSelectMuezzin(preset) },
-                            isSelected = selected,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = if (isAr) preset.nameAr else preset.nameEn,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+            // 6 Prayer List Rows (Matching exact visual hierarchy of Panel 2)
+            val nowMs = System.currentTimeMillis()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                displayedEntries.forEachIndexed { idx, entry ->
+                    val isNextRow = selectedDayOffset == 0 && entry.isNext
+                    val isCompleted = selectedDayOffset == 0 && entry.epochMillis < nowMs
+                    val cfg = notifMap[entry.type.key]
+                    val statusLabel = when {
+                        isCompleted -> if (isAr) "مكتمل" else "Completed"
+                        else -> if (isAr) "قادم" else "Upcoming"
+                    }
+
+                    Surface(
+                        onClick = { showAdhanSettingsModal = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isNextRow) Color.Transparent else NoorColors.CardEmerald,
+                        border = BorderStroke(
+                            width = if (isNextRow) 1.4.dp else 1.dp,
+                            color = if (isNextRow) NoorColors.AntiqueGold else NoorColors.SubtleHairline
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .then(if (idx == 0) Modifier else Modifier)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(
+                                    if (isNextRow) Modifier.background(NoorColors.BronzeHighlightBrush) else Modifier
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TvFocusableButton(
-                                        text = if (previewing) (if (isAr) "إيقاف المعاينة" else "Stop") else (if (isAr) "معاينة" else "Preview"),
-                                        onClick = { onPreviewMuezzin(preset) }
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.width(170.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = prayerTypeIcon(entry.type),
+                                        contentDescription = null,
+                                        tint = if (isNextRow) NoorColors.SoftGold else NoorColors.AntiqueGold,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    if (selected) {
-                                        Text(
-                                            text = if (isAr) "محدد" else "Active",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            modifier = Modifier.align(Alignment.CenterVertically)
+                                    Text(
+                                        text = if (isAr) entry.type.nameAr else entry.type.nameEn,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            color = NoorColors.Ivory,
+                                            fontWeight = if (isNextRow) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    )
+                                }
+
+                                Text(
+                                    text = entry.formattedTime,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        color = NoorColors.Ivory,
+                                        fontWeight = if (isNextRow) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
+                                    )
+                                )
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (cfg?.adhanEnabled == true) {
+                                        Icon(
+                                            imageVector = Icons.Default.NotificationsActive,
+                                            contentDescription = null,
+                                            tint = if (isNextRow) NoorColors.SoftGold else NoorColors.MutedGold,
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
+                                    Text(
+                                        text = statusLabel,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = if (isNextRow) NoorColors.SoftGold else NoorColors.MutedText
+                                        )
+                                    )
                                 }
                             }
                         }
@@ -500,69 +643,229 @@ fun PrayerTimesScreen(
                 }
             }
 
-            // Method, Madhhab, Format, DST, GPS & City selector
-            item {
+            // Subtle compact utility footer to open Adhan Alerts, Offsets, Muezzin & City Drawer
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = if (isAr) "إعدادات الحساب والمدينة" else "Calculation Method & City",
-                    style = MaterialTheme.typography.titleLarge.copy(color = NoorColors.SoftGold)
+                    text = "${schedule?.cityDisplayName ?: ""} · ${schedule?.methodDisplayName ?: ""}",
+                    style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.MutedText),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CalculationMethod.entries.forEach { m ->
-                        TvFocusableButton(
-                            text = if (isAr) m.nameAr else m.nameEn,
-                            isSelected = settings?.calculationMethod == m.id,
-                            compact = true,
-                            onClick = { onSelectMethod(m) }
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AsrMadhhab.entries.forEach { mad ->
-                        TvFocusableButton(
-                            text = if (isAr) mad.nameAr else mad.nameEn,
-                            isSelected = settings?.asrMadhhab == mad.id,
-                            compact = true,
-                            onClick = { onSelectMadhhab(mad) }
-                        )
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvFocusableButton(
-                        text = if (settings?.use24HourFormat == true) (if (isAr) "نظام ٢٤ ساعة" else "24-Hour") else (if (isAr) "نظام ١٢ ساعة" else "12-Hour"),
+                        text = if (isAr) "تنبيهات الأذان والمؤذن والمدينة" else "Adhan, Muezzin & City",
+                        icon = Icons.Default.Tune,
                         compact = true,
-                        onClick = { onToggleTimeFormat(!(settings?.use24HourFormat ?: false)) }
+                        focusRequester = firstDayFocus,
+                        onClick = { showAdhanSettingsModal = true }
                     )
                     TvFocusableButton(
-                        text = if ((settings?.dstOffsetMinutes ?: 0) == 60) (if (isAr) "التوقيت الصيفي: +١ س" else "DST: +1h") else (if (isAr) "التوقيت الصيفي: ٠" else "DST: Off"),
+                        text = if (isAr) "معاينة الأذان" else "Test Adhan",
+                        icon = Icons.Default.NotificationsActive,
+                        isPrimary = true,
                         compact = true,
-                        onClick = { onAdjustDst(if ((settings?.dstOffsetMinutes ?: 0) == 60) 0 else 60) }
-                    )
-                    TvFocusableButton(
-                        text = if (isAr) "تحديد عبر GPS (اختياري)" else "Use GPS (Optional)",
-                        icon = Icons.Default.MyLocation,
-                        compact = true,
-                        onClick = onTryGps
+                        onClick = { onTestFullScreenAdhan(schedule?.nextPrayer?.type ?: PrayerType.MAGHRIB) }
                     )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                cities.chunked(5).forEach { rowCities ->
+            }
+        }
+
+        // Full Decoupled Adhan / Reminder / Offset / Muezzin / City Configuration Overlay
+        if (showAdhanSettingsModal) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(18.dp),
+                shape = TvSpacing.CardRadius,
+                color = NoorColors.EmeraldCanvas.copy(alpha = 0.98f),
+                border = BorderStroke(1.5.dp, NoorColors.AntiqueGold)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        rowCities.forEach { city ->
-                            TvFocusableButton(
-                                text = if (isAr) city.nameAr else city.nameEn,
-                                isSelected = settings?.cityId == city.id,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onSelectCity(city) }
+                        Text(
+                            text = if (isAr) "إعدادات الأذان والتذكيرات والمؤذن والمدينة" else "Adhan Alerts, Muezzin & City Settings",
+                            style = MaterialTheme.typography.headlineMedium.copy(color = NoorColors.SoftGold)
+                        )
+                        TvFocusableButton(
+                            text = if (isAr) "إغلاق" else "Close",
+                            icon = Icons.Default.Close,
+                            isPrimary = true,
+                            compact = true,
+                            onClick = { showAdhanSettingsModal = false }
+                        )
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(schedule?.entries.orEmpty(), key = { it.type.key }) { entry ->
+                            val cfg = notifMap[entry.type.key] ?: PrayerNotificationEntity(entry.type.key, true, true, false)
+                            val offsetMin = when (entry.type) {
+                                PrayerType.FAJR -> settings?.fajrOffsetMin ?: 0
+                                PrayerType.SUNRISE -> settings?.sunriseOffsetMin ?: 0
+                                PrayerType.DHUHR -> settings?.dhuhrOffsetMin ?: 0
+                                PrayerType.ASR -> settings?.asrOffsetMin ?: 0
+                                PrayerType.MAGHRIB -> settings?.maghribOffsetMin ?: 0
+                                PrayerType.ISHA -> settings?.ishaOffsetMin ?: 0
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = NoorColors.CardEmerald,
+                                border = BorderStroke(1.dp, NoorColors.SubtleHairline)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${if (isAr) entry.type.nameAr else entry.type.nameEn} (${entry.formattedTime})",
+                                        style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.SoftGold),
+                                        modifier = Modifier.width(175.dp)
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        TvFocusableButton(text = "-1m", compact = true, onClick = { onAdjustOffset(entry.type, -1) })
+                                        Text(
+                                            text = "${if (offsetMin >= 0) "+" else ""}${offsetMin}m",
+                                            style = MaterialTheme.typography.bodyMedium.copy(color = NoorColors.Ivory)
+                                        )
+                                        TvFocusableButton(text = "+1m", compact = true, onClick = { onAdjustOffset(entry.type, 1) })
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        TvFocusableButton(
+                                            text = if (isAr) {
+                                                if (cfg.adhanEnabled) "أذان ✓" else "أذان ✕"
+                                            } else {
+                                                if (cfg.adhanEnabled) "Adhan ✓" else "Adhan ✕"
+                                            },
+                                            isSelected = cfg.adhanEnabled,
+                                            compact = true,
+                                            onClick = { onUpdateNotification(cfg.copy(adhanEnabled = !cfg.adhanEnabled)) }
+                                        )
+                                        TvFocusableButton(
+                                            text = if (isAr) "-10 د" else "-10m",
+                                            isSelected = cfg.remind10MinBefore,
+                                            compact = true,
+                                            onClick = { onUpdateNotification(cfg.copy(remind10MinBefore = !cfg.remind10MinBefore)) }
+                                        )
+                                        TvFocusableButton(
+                                            text = if (isAr) "-5 د" else "-5m",
+                                            isSelected = cfg.remind5MinBefore,
+                                            compact = true,
+                                            onClick = { onUpdateNotification(cfg.copy(remind5MinBefore = !cfg.remind5MinBefore)) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            Text(
+                                text = if (isAr) "المؤذن" else "Muezzin",
+                                style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.SoftGold)
                             )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                MuezzinPreset.entries.forEach { preset ->
+                                    val selected = appSettings?.selectedMuezzinId == preset.id
+                                    val previewing = previewingMuezzinId == preset.id
+                                    TvFocusableCard(
+                                        onClick = { onSelectMuezzin(preset) },
+                                        isSelected = selected,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(
+                                                text = if (isAr) preset.nameAr else preset.nameEn,
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            TvFocusableButton(
+                                                text = if (previewing) (if (isAr) "إيقاف" else "Stop") else (if (isAr) "استماع" else "Preview"),
+                                                compact = true,
+                                                onClick = { onPreviewMuezzin(preset) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            Text(
+                                text = if (isAr) "طريقة الحساب والمدينة" else "Calculation Method & City",
+                                style = MaterialTheme.typography.titleMedium.copy(color = NoorColors.SoftGold)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CalculationMethod.entries.forEach { m ->
+                                    TvFocusableButton(
+                                        text = if (isAr) m.nameAr else m.nameEn,
+                                        isSelected = settings?.calculationMethod == m.id,
+                                        compact = true,
+                                        onClick = { onSelectMethod(m) }
+                                    )
+                                }
+                                AsrMadhhab.entries.forEach { mad ->
+                                    TvFocusableButton(
+                                        text = if (isAr) mad.nameAr else mad.nameEn,
+                                        isSelected = settings?.asrMadhhab == mad.id,
+                                        compact = true,
+                                        onClick = { onSelectMadhhab(mad) }
+                                    )
+                                }
+                                TvFocusableButton(
+                                    text = if (settings?.use24HourFormat == true) (if (isAr) "٢٤ ساعة" else "24h") else (if (isAr) "١٢ ساعة" else "12h"),
+                                    compact = true,
+                                    onClick = { onToggleTimeFormat(!(settings?.use24HourFormat ?: false)) }
+                                )
+                                TvFocusableButton(
+                                    text = if ((settings?.dstOffsetMinutes ?: 0) == 60) (if (isAr) "صيفي +1س" else "DST +1h") else (if (isAr) "صيفي 0" else "DST 0"),
+                                    compact = true,
+                                    onClick = { onAdjustDst(if ((settings?.dstOffsetMinutes ?: 0) == 60) 0 else 60) }
+                                )
+                                TvFocusableButton(
+                                    text = if (isAr) "GPS اختياري" else "Optional GPS",
+                                    icon = Icons.Default.MyLocation,
+                                    compact = true,
+                                    onClick = onTryGps
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                cities.forEach { city ->
+                                    TvFocusableButton(
+                                        text = if (isAr) city.nameAr else city.nameEn,
+                                        isSelected = settings?.cityId == city.id,
+                                        compact = true,
+                                        onClick = { onSelectCity(city) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -570,6 +873,14 @@ fun PrayerTimesScreen(
         }
     }
 }
+
+private data class QuadDayMeta(
+    val offset: Int,
+    val dayName: String,
+    val dayNumber: String,
+    val hijri: HijriDateInfo,
+    val gregorianDate: String
+)
 
 private fun formatAudioTime(ms: Long): String {
     val totalSec = (ms / 1000L).coerceAtLeast(0L)

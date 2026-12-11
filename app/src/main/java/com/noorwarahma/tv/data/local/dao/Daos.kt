@@ -27,11 +27,23 @@ interface QuranDao {
     @Query("SELECT * FROM QuranAyah ORDER BY globalAyahNumber ASC")
     suspend fun getAllAyahsSync(): List<QuranAyahEntity>
 
+    @Query("SELECT * FROM QuranAyah WHERE globalAyahNumber = 1 LIMIT 1")
+    suspend fun getSampleAyah(): QuranAyahEntity?
+
+    @Query("SELECT * FROM QuranAyah WHERE surahNumber = :surahNumber AND ayahNumberInSurah = :ayahNumberInSurah LIMIT 1")
+    suspend fun getAyah(surahNumber: Int, ayahNumberInSurah: Int): QuranAyahEntity?
+
+    @Query("SELECT * FROM QuranAyah WHERE globalAyahNumber >= :startGlobal AND globalAyahNumber <= :endGlobal ORDER BY globalAyahNumber ASC")
+    suspend fun getAyahsInGlobalRange(startGlobal: Int, endGlobal: Int): List<QuranAyahEntity>
+
     @Query("SELECT * FROM QuranAyah WHERE juzNumber = :juzNumber ORDER BY globalAyahNumber ASC LIMIT 1")
     suspend fun getFirstAyahOfJuz(juzNumber: Int): QuranAyahEntity?
 
     @Query("SELECT * FROM QuranAyah WHERE hizbQuarter = :hizbQuarter ORDER BY globalAyahNumber ASC LIMIT 1")
     suspend fun getFirstAyahOfHizb(hizbQuarter: Int): QuranAyahEntity?
+
+    @Query("SELECT * FROM QuranAyah WHERE textImlaey LIKE '%' || :query || '%' ORDER BY globalAyahNumber ASC LIMIT 40")
+    suspend fun searchAyahsByImlaey(query: String): List<QuranAyahEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSurahs(surahs: List<QuranSurahEntity>)
@@ -53,6 +65,15 @@ interface QuranDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLastRead(lastRead: QuranLastReadEntity)
+
+    @Query("SELECT * FROM QuranSurahProgress")
+    fun observeSurahProgress(): Flow<List<QuranSurahProgressEntity>>
+
+    @Query("SELECT * FROM QuranSurahProgress WHERE surahNumber = :surahNumber LIMIT 1")
+    suspend fun getSurahProgressSync(surahNumber: Int): QuranSurahProgressEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSurahProgress(progress: QuranSurahProgressEntity)
 }
 
 @Dao
